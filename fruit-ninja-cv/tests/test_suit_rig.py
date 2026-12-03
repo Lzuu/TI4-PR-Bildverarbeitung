@@ -426,3 +426,41 @@ def test_the_arm_layer_does_not_flip_when_depth_wavers_around_the_threshold():
     pose.points[[13, 15], 2] = 0                      # clearly in front again
     r.render(RAW.copy(), RAW, _body(45, 115), pose=pose, now=1)
     assert not _forearm_behind(r)
+
+
+# -- #117: the helmet is filtered over time instead of jumping with every face box ---------
+HEAD_RAW = np.full((200, 160, 3), 80, np.uint8)
+HEAD_MASK = np.full((200, 160), 255, np.uint8)
+
+
+def _helmet_x(r, x, now, source=0):
+    r.render(HEAD_RAW.copy(), HEAD_RAW, HEAD_MASK, face=(x, 30, 40, 50), now=now, source=source)
+    box = r.head[0]
+    return box[0] + box[2] / 2
+
+
+def test_a_face_box_jumping_every_third_frame_moves_the_helmet_much_less():
+    # YuNet every 3rd frame, eye-derived box in between: a few pixels apart (#59)
+    r = SuitRenderer()
+    raw = [58 + (4 if (i // 3) % 2 else -4) for i in range(60)]
+    out = [_helmet_x(r, x, i / 17) for i, x in enumerate(raw)]
+    assert np.abs(np.diff(out[17:])).mean() < 0.5 * np.abs(np.diff(raw[17:])).mean()
+
+
+def test_a_fast_head_movement_is_caught_up_within_two_frames():
+    r = SuitRenderer()
+    t = 0.0
+    for _ in range(10):
+        _helmet_x(r, 20, t); t += 1 / 17
+    x = 20
+    for _ in range(3):
+        x += 30; _helmet_x(r, x, t); t += 1 / 17
+    _helmet_x(r, x, t); t += 1 / 17
+    assert abs(_helmet_x(r, x, t) - (x + 20)) < 0.15 * 40
+
+
+def test_a_new_source_puts_the_helmet_at_once_on_the_new_face():
+    r = SuitRenderer()
+    for i in range(10):
+        _helmet_x(r, 10, i / 17, source=0)
+    assert _helmet_x(r, 100, 1.0, source=1) == 120

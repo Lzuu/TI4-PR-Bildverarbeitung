@@ -17,6 +17,7 @@ import numpy as np
 
 import config
 from pose_tracking import find_player
+from smoothing import OneEuroFilter
 from perf import StageAccumulator
 
 logger = logging.getLogger(__name__)
@@ -293,6 +294,11 @@ def face_from_pose(pose):
     return (float(cx - distance * 1.3), float(cy - distance * 0.8), distance * 2.6, distance * 3.4)
 
 
+def _head_filter():
+    return OneEuroFilter(config.HELMET_FILTER_MIN_CUTOFF, config.HELMET_FILTER_BETA,
+                         config.POSE_FILTER_D_CUTOFF)
+
+
 def _roll(pose):
     if pose is None or not all(pose.valid(i) for i in (2, 5)):
         return 0.0
@@ -305,6 +311,8 @@ class SuitRenderer:
         self.assets, self.meta = load_assets()
         self.head = None
         self._head_time = None
+        self._head_filter = _head_filter()
+        self._roll_filter = _head_filter()
         self._source = None
         self._shape = None
         self.last_parts = []
@@ -322,6 +330,8 @@ class SuitRenderer:
     def reset(self):
         self.head = None
         self._head_time = None
+        self._head_filter.reset()
+        self._roll_filter.reset()
         self.last_parts = []
         self._widths = {}
         self._face_calibration = None
@@ -352,15 +362,16 @@ class SuitRenderer:
         if measured is not None:
             box = np.asarray(measured, np.float32)
             if np.isfinite(box).all() and min(box[2:]) >= 5:
-                # Keep current position in camera coordinates; smooth only small size noise.
-                if self.head is not None:
-                    previous = np.asarray(self.head[0])
-                    relative = np.max(np.abs(box[2:] / previous[2:] - 1))
-                    if relative < 0.18:
-                        center = box[:2] + box[2:] / 2
-                        box[2:] = previous[2:] * 0.6 + box[2:] * 0.4
-                        box[:2] = center - box[2:] / 2
-                self.head = (tuple(box), _roll(pose))
+                # Centre, size and roll are filtered over time (#117): the box alternates
+                # between YuNet and the eye-derived estimate (#59) and jittered the helmet.
+                if self.head is None:
+                    self._head_filter.reset()
+                    self._roll_filter.reset()
+                center = box[:2] + box[2:] / 2
+                values = np.array([[center[0], center[1], box[2], box[3]]], np.float64)
+                cx, cy, w, h = self._head_filter(values, now, float(box[2]))[0]
+                roll = float(self._roll_filter(np.array([[_roll(pose)]]), now, 45.0)[0, 0])
+                self.head = ((cx - w / 2, cy - h / 2, w, h), roll)
                 self._head_time = now
         elif self._head_time is not None and now - self._head_time > 0.12:
             self.head = None
