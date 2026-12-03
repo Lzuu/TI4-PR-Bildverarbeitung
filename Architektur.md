@@ -940,6 +940,18 @@ Kamera ─► main (Loop, States, Input)
   - Die Armebene hat eine Hysterese: Ein Arm geht über `0.12 × Breite` nach hinten und
     kommt erst unter `0.04 × Breite` wieder nach vorn.
   - Ein Quellwechsel verwirft alle drei Zustände.
+- **Helm mit One-Euro-Filter (03.12.2026, #117).**
+  - *Problem:* Der Helm ruckelte im 3-Frame-Takt. Seine Box kommt abwechselnd von
+    YuNet und aus den Augen der Pose (#59). Die Position war bewusst ungeglättet,
+    die Größe nur bei weniger als 18 % Änderung pro Frame geglättet, die Neigung roh.
+  - *Entscheidung:* Mitte, Größe (Skala Kopfbreite) und Neigung (Skala 45°) laufen
+    durch `smoothing.OneEuroFilter`.
+  - Werte `HELMET_FILTER_MIN_CUTOFF 0.5`, `HELMET_FILTER_BETA 1`. Der Helm ist damit
+    ruhiger als die Gelenke.
+  - *Simulation:* ±4 px Sprung alle 3 Frames bei 17 Bildern/s ergibt 0,33 der
+    Rohbewegung. Nach einem sehr schnellen Schwenk (5 Kopfbreiten/s) liegt der Helm
+    2 Frames später noch 4 px daneben.
+  - Ein neuer Kopf (nach Verlust oder Quellwechsel) startet ohne Vorgeschichte.
 
 ## Abgleich mit der Aufgabenstellung (Stand 12.11.2026)
 Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.

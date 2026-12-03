@@ -83,6 +83,8 @@ POSE_FILTER_MIN_CUTOFF = 0.3     # One Euro filter on the joints (#100, smoothin
 POSE_FILTER_BETA = 10.0          # ... plus this per body size/s of speed (MediaPipe: 0.05/80, made
                                  # for 30 Hz inference; ours is 10 Hz and jitters in steps)
 POSE_FILTER_D_CUTOFF = 1.0       # Hz, low-pass on the measured speed
+HELMET_FILTER_MIN_CUTOFF = 0.5   # One Euro filter on helmet centre/size/roll (#117): calmer than
+HELMET_FILTER_BETA = 1.0         # the joints; speed in head widths/s (roll: per 45 degrees)
 POSE_SHOW_ABOVE = 0.5            # A joint appears from this smoothed confidence ...
 POSE_HIDE_BELOW = 0.3            # ... and disappears only below this one (hysteresis, #101)
 POSE_VISIBILITY_TAU = 0.1        # Seconds, low-pass on the joint confidence (MediaPipe: alpha 0.1 per frame)
