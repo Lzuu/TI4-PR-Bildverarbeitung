@@ -979,7 +979,7 @@ Kamera ─► main (Loop, States, Input)
     Rohbewegung. Nach einem sehr schnellen Schwenk (5 Kopfbreiten/s) liegt der Helm
     2 Frames später noch 4 px daneben.
   - Ein neuer Kopf (nach Verlust oder Quellwechsel) startet ohne Vorgeschichte.
-- **VORSCHLAG, Entscheidung offen: Anzug-Stil „Stoff auf Maske“ (03.12.2026, #121).**
+- **Anzug-Stil „Stoff auf Maske“ (03.12.2026, #121; vom Team nach Live-Test angenommen).**
   - *Befund live* (Diagnose-Aufnahme, Greenscreen, 49 s):
     - Die Kamera zeigt meist nur den Oberkörper, BlazePose rät Ellbogen und Hüfte.
     - Unterarme und Handschuhe waren nur in 35–63 % der Frames da und wechselten
