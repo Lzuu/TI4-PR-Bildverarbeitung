@@ -304,9 +304,9 @@ def test_skipped_detection_still_keeps_the_face_out_of_the_hand_search(monkeypat
     seen = []
     real_update = m.lightsaber.SaberTracker.update
 
-    def recording(self, tip, skin, face=None, hands=None):
+    def recording(self, tip, skin, face=None, hands=None, **kwargs):
         seen.append(face)
-        return real_update(self, tip, skin, face, hands)
+        return real_update(self, tip, skin, face, hands, **kwargs)
     monkeypatch.setattr(m.lightsaber.SaberTracker, "update", recording)
     _pose_loop(monkeypatch, tmp_path, _eye_pose(), 3)
     assert len(seen) == 3
@@ -339,9 +339,9 @@ def _record_saber(monkeypatch):
     sabers, skins = [], []
     draw, skin_mask = lightsaber.draw_saber, lightsaber.skin_mask
 
-    def recording_draw(frame, saber, color):
+    def recording_draw(frame, saber, color, **kwargs):
         sabers.append(saber)
-        return draw(frame, saber, color)
+        return draw(frame, saber, color, **kwargs)
 
     def recording_skin(frame):
         skins.append(1)
@@ -396,7 +396,7 @@ def test_a_glove_from_the_previous_frame_is_not_reused(monkeypatch, tmp_path):
              BG_MODE="greenscreen", SUIT_ENABLED=True)
     first, _second = [s for s in sabers if s is not None]
     assert _hilt_offset(first, GLOVE) <= 1.5                 # frame 1: on the drawn glove
-    assert skins == [1]                                      # frame 2: old glove ignored
+    assert skins == []                                       # brief gap holds only relative weapon pose
 
 
 def test_a_glove_from_an_earlier_frame_is_never_used(monkeypatch, tmp_path):
