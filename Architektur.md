@@ -313,8 +313,8 @@ Kamera ─► main (Loop, States, Input)
     Personenmaske wählt den Spieler aus. Initialisierung wird pro fünf
     Landmark-Inferenzen erneuert; Pose-Inferenzen standardmäßig alle 0,10 s.
   - Landmark-Koordinaten werden über die inverse affine ROI-Transformation korrekt
-    ins aktuelle Kamerabild zurückgeführt. Adaptive Glättung bremst kleine
-    Messfehler; große Bewegungen werden weitgehend sofort übernommen. Zwischen
+    ins aktuelle Kamerabild zurückgeführt. Ein One-Euro-Filter (`smoothing.py`, #100)
+    bremst kleine Messfehler; große Bewegungen werden weitgehend sofort übernommen. Zwischen
     Inferenzen folgt pyramidal Lucas-Kanade-Flow den sichtbaren Gelenken.
     Ohne gültige Präsenz/Visibility keine Gliedmaße; außerhalb des Bilds liegende
     Gelenke werden verworfen. Nach höchstens 0,20 s ohne verifizierte Pose endet
@@ -371,7 +371,7 @@ Kamera ─► main (Loop, States, Input)
      Handgelenk zu den Fingerspitzen, passend zu `suit_assets/glove.png`); die Klinge
      läuft von der Stiftspitze dorthin. Kein langsames Einpendeln, keine
      4-Frame-Bestätigung und keine Neigungsgrenze: Die Pose ist schon geglättet
-     (`PoseTracker` mit LK-Flow), eine zweite Glättung würde nur verzögern – bei live
+     (`PoseTracker` mit LK-Flow und One-Euro-Filter, #100), eine zweite Glättung würde nur verzögern – bei live
      ~7,5 FPS brauchte das Einpendeln Sekunden. Es zählt der Handschuh, der dem Stift am
      nächsten ist (innerhalb `SABER_HAND_RADIUS`); die andere Hand übernimmt nur, wenn
      sie deutlich näher ist (`SABER_HAND_SWITCH` = 0,7). Handschuhdaten gelten nur für den
@@ -848,6 +848,27 @@ Kamera ─► main (Loop, States, Input)
   Problem auftritt.
 - **Übersicht für KI-Agenten.** `CLAUDE.md` enthält neben den Regeln Befehle,
   Modul-/Testtabelle und Fallstricke; `AGENTS.md` verweist darauf.
+- **Pose-Gelenke mit One-Euro-Filter (03.12.2026, #100).**
+  - *Problem:* Der Anzug sprang im Takt der Pose-Inferenz. Im asynchronen
+    Standardpfad wurde jedes Netzergebnis roh übernommen, die frühere adaptive
+    Glättung (`stabilize`) lief nur im synchronen Pfad. Dazwischen schob der
+    optische Fluss die Punkte weiter, mit dem nächsten Ergebnis sprangen sie zurück.
+  - *Entscheidung:* `PoseTracker` filtert die *ausgegebene* Pose in jedem Frame mit
+    einem One-Euro-Filter (Casiez et al., CHI 2012), in beiden Pfaden. Der Filter
+    gilt auch für die LK-Zwischenstände.
+  - `current` bleibt ungefiltert, damit der Fluss von den gemessenen Punkten weiterläuft.
+  - Zeitbasis sind Sekunden, nicht Frames.
+  - Das Tempo wird wie bei MediaPipe in Körpergrößen pro Sekunde gemessen, also
+    unabhängig vom Abstand zur Kamera.
+  - Ein Gelenk, das im letzten Frame ungültig war, startet ohne Vorgeschichte, damit
+    es nicht vom alten Ort hereingleitet. Ein Reset (Quelle, Körper verloren) leert
+    den Filter.
+  - *Werte:* `min_cutoff 0.3`, `beta 10`. MediaPipes Werte (`0.05`/`80`) sind für eine
+    Inferenz mit 30 Hz gedacht. Bei unserem 10-Hz-Sprung dämpften sie die Bewegung von
+    Frame zu Frame in der Simulation nur auf 0,8 bis 0,9. Unsere Werte erreichen
+    0,3 bis 0,5, bei einer Verzögerung von 1,6 % der Körpergröße.
+  - *Kosten:* 0,01 ms pro Frame.
+  - *Offen:* Die Live-Abnahme mit der Kamera fehlt.
 
 ## Abgleich mit der Aufgabenstellung (Stand 12.11.2026)
 Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.

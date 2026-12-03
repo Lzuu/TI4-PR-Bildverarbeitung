@@ -17,6 +17,7 @@ import numpy as np
 import config
 from frame_pace import FramePace
 import model_download
+from smoothing import OneEuroFilter
 
 logger = logging.getLogger(__name__)
 MODEL_NAME = "pose_estimation_mediapipe_2023mar.onnx"
@@ -256,10 +257,12 @@ class PoseEstimator:
 
 
 class PoseTracker:
-    """Adaptive smoothing + optical flow between inferences, bounded by real time.
+    """Optical flow between inferences, One Euro filter on the output, bounded by real time.
 
     Only a verified network result refreshes age. Failed LK tracks lose their
     confidence, and source/body loss resets immediately. No bbox-made limbs.
+    ``current`` stays unfiltered (the optical flow continues from the measured
+    points); only the returned pose is filtered, on both paths (#100).
     """
 
     def __init__(self, infer, interval=None, max_age=None):
@@ -267,6 +270,7 @@ class PoseTracker:
         self.interval = config.POSE_INTERVAL if interval is None else interval
         self.max_age = config.POSE_MAX_AGE if max_age is None else max_age
         self.pace = FramePace()          # survives resets: it describes the game, not the player
+        self.filter = OneEuroFilter()
         self.reset()
 
     def reset(self):
@@ -276,25 +280,28 @@ class PoseTracker:
         self._gray = None
         self._source = None
         self._box = None
+        self._shown = None               # joints that were valid in the last returned pose
+        self.filter.reset()
         if hasattr(self.infer, "reset"):
             self.infer.reset()
 
-    def stabilize(self, pose, now):
-        if self.current is None:
-            self.current = pose.copy()
-            return self.current.copy()
-        fresh = pose.copy()
-        valid = (fresh.confidence >= 0.5) & (self.current.confidence >= 0.5)
-        movement = np.linalg.norm(fresh.points[:, :2] - self.current.points[:, :2], axis=1)
-        # Tiny jitter is damped; fast movement largely passes in the same frame.
-        scale = max(30.0, np.linalg.norm(fresh.points[11, :2] - fresh.points[12, :2]))
-        alpha = np.clip(0.35 + movement / scale * 1.7, 0.35, 1.0)
-        fresh.points[valid] = (
-            self.current.points[valid] * (1 - alpha[valid, None])
-            + fresh.points[valid] * alpha[valid, None]
-        )
-        self.current = fresh
-        return fresh.copy()
+    def _filtered(self, now, box):
+        """``current`` with its joints filtered over time (#100).
+
+        A joint that was not valid in the last returned pose starts afresh, so it
+        never glides in from where it was lost.
+        """
+        pose = self.current.copy()
+        valid = (pose.confidence >= 0.5) & np.isfinite(pose.points).all(axis=1)
+        if valid.sum() >= 2:
+            xy = pose.points[valid, :2]
+            scale = float((xy.max(axis=0) - xy.min(axis=0)).mean())
+        else:
+            scale = (box[2] + box[3]) / 2
+        restart = None if self._shown is None else ~self._shown
+        pose.points = self.filter(pose.points, now, scale, restart).astype(np.float32)
+        self._shown = valid
+        return pose
 
     def _flow(self, gray):
         if self.current is None or self._gray is None:
@@ -358,12 +365,16 @@ class PoseTracker:
             self._last_inference = now
             measured = self.infer(frame, mask, player) if self.infer is not None else None
             if measured is not None:
-                self.stabilize(measured, now)
+                self.current = measured.copy()
                 self._last_verified = now
         self._gray = gray
         if self._last_verified is None or now - self._last_verified > budget:
             self.current = None
-        return None if self.current is None else self.current.copy()
+        if self.current is None:
+            self.filter.reset()
+            self._shown = None
+            return None
+        return self._filtered(now, box)
 
 
 def create_tracker(download=True):

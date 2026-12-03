@@ -76,6 +76,10 @@ ASYNC_MAX_MASK_AGE = 0.30       # Capture-time budget includes native forward la
 POSE_CONFIDENCE = 0.5            # Whole-person pose confidence
 POSE_INTERVAL = 0.10             # Seconds between pose inferences; LK follows interim movement
 POSE_MAX_AGE = 0.20              # Maximum extrapolation after last verified pose (seconds)
+POSE_FILTER_MIN_CUTOFF = 0.3     # One Euro filter on the joints (#100, smoothing.py): Hz at rest ...
+POSE_FILTER_BETA = 10.0          # ... plus this per body size/s of speed (MediaPipe: 0.05/80, made
+                                 # for 30 Hz inference; ours is 10 Hz and jitters in steps)
+POSE_FILTER_D_CUTOFF = 1.0       # Hz, low-pass on the measured speed
 AGE_BUDGET_FRAMES = 3            # At a low frame rate the age limits above/below grow to this many
                                  # frames ...
 AGE_BUDGET_CAP = 1.0             # ... but never beyond this many seconds (#88, frame_pace.py)

@@ -54,14 +54,19 @@ def test_decoder_uses_visibility_and_presence_and_recovers_original_coordinates(
     assert pose.confidence[11]>.99
 
 
-def test_tracking_is_adaptive_and_does_not_strongly_lag_a_fast_move():
-    tracker=PoseTracker(None,interval=0)
-    first=tracker.stabilize(sample_pose(),0)
-    near=tracker.stabilize(sample_pose(1),.03)
-    fast=tracker.stabilize(sample_pose(35),.06)
-    assert 80<near.points[0,0]<81
-    assert fast.points[0,0]>110
+def test_sync_path_follows_a_fast_move_without_strong_lag():
+    answers=iter([sample_pose(),sample_pose(1),sample_pose(35),sample_pose(35)])
+    tracker=PoseTracker(lambda f,m,p:next(answers),interval=0)
+    frame=np.zeros((200,160,3),np.uint8)
+    mask=np.full((200,160),255,np.uint8)
+    first=tracker.update(frame,mask,now=0,source=0)
+    near=tracker.update(frame,mask,now=1/30,source=0)
+    fast=tracker.update(frame,mask,now=2/30,source=0)
+    after=tracker.update(frame,mask,now=3/30,source=0)
     assert first.points[0,0]==80
+    assert 80<=near.points[0,0]<81                 # 1 px jitter is damped
+    assert fast.points[0,0]>100                    # a 35 px jump in one frame mostly passes
+    assert after.points[0,0]>112                   # ... and is caught up one frame later
 
 
 def test_missing_body_immediately_hides_parts_and_resets_tracking():
@@ -194,3 +199,50 @@ def test_a_new_player_is_not_shown_with_the_old_pose_after_a_source_change():
         tracker.update(TEXTURE, FULL_MASK, now=10.0 + .3 * i, source=0)
     tracker.update(TEXTURE, np.zeros_like(FULL_MASK), now=13.0, source=0)   # body lost
     assert tracker.current is None
+
+
+# -- #100: the joints are filtered over time, also on the asynchronous default path --------
+def _noisy(rng, dx=0):
+    pose = sample_pose(dx)
+    pose.points[:, :2] += rng.normal(0, 3, (33, 2))
+    return pose
+
+
+def test_async_results_are_filtered_instead_of_taken_raw():
+    rng = np.random.default_rng(100)
+    infer = _PollingInfer()
+    tracker = PoseTracker(infer, max_age=.2)
+    raw, out = [], []
+    for i in range(60):
+        now = 10.0 + i / 30
+        pose = _noisy(rng)
+        raw.append(pose.points[11, :2].copy())
+        infer.result = Result(pose, TEXTURE, now - .01, .01, i)
+        out.append(tracker.update(TEXTURE, FULL_MASK, now=now, source=0).points[11, :2])
+    raw, out = np.array(raw[20:]), np.array(out[20:])
+    assert out.std(axis=0).max() < raw.std(axis=0).min() * 0.5
+
+
+def test_a_new_source_starts_without_gliding_from_the_old_position():
+    infer = _PollingInfer()
+    tracker = PoseTracker(infer, max_age=.2)
+    for i in range(10):
+        now = 10.0 + i / 30
+        infer.result = Result(sample_pose(), TEXTURE, now - .01, .01, i)
+        tracker.update(TEXTURE, FULL_MASK, now=now, source=0)
+    infer.result = Result(sample_pose(30), TEXTURE, 10.4 - .01, .01, 11)
+    pose = tracker.update(TEXTURE, FULL_MASK, now=10.4, source=1)
+    assert pose.points[0, 0] == 110
+
+
+def test_a_joint_that_reappears_is_not_pulled_from_its_old_place():
+    poses = [sample_pose() for _ in range(3)] + [sample_pose(), sample_pose()]
+    poses[3].confidence[15] = 0                       # wrist lost for one inference
+    poses[4].points[15, :2] = (10, 190)               # ... and found far away
+    answers = iter(poses)
+    tracker = PoseTracker(lambda f, m, p: next(answers), interval=0)
+    frame = np.zeros((200, 160, 3), np.uint8)
+    mask = np.full((200, 160), 255, np.uint8)
+    for i in range(5):
+        pose = tracker.update(frame, mask, now=i / 30, source=0)
+    assert np.allclose(pose.points[15, :2], (10, 190))
