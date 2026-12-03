@@ -385,7 +385,12 @@ class PoseTracker:
         # At a low frame rate a result is always older than max_age when it arrives; the
         # budget grows with the typical frame interval instead of dropping every pose (#88)
         self.pace.tick(now)
-        budget = self.pace.budget(self.max_age, config.AGE_BUDGET_FRAMES, config.AGE_BUDGET_CAP)
+        # A new result comes only every interval plus a few frames (latency, frame grid);
+        # a budget below that dropped the whole pose right before the next result (#116).
+        cadence = min(self.interval + config.AGE_BUDGET_FRAMES * (self.pace.interval or 0.0),
+                      config.AGE_BUDGET_CAP)
+        budget = self.pace.budget(max(self.max_age, cadence), config.AGE_BUDGET_FRAMES,
+                                  config.AGE_BUDGET_CAP)
         player = find_player(mask) if player is None else player
         if player is None:
             self.reset()

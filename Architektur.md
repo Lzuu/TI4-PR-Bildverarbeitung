@@ -940,6 +940,18 @@ Kamera ─► main (Loop, States, Input)
   - Die Armebene hat eine Hysterese: Ein Arm geht über `0.12 × Breite` nach hinten und
     kommt erst unter `0.04 × Breite` wieder nach vorn.
   - Ein Quellwechsel verwirft alle drei Zustände.
+- **Pose-Altersbudget deckt den Ergebnistakt (03.12.2026, #116).**
+  - *Befund live* (MacBook, Greenscreen, ~17 Bilder/s): Die Pose fiel 69-mal in 80 s für
+    1–2 Frames ganz aus.
+  - Das Budget `max(POSE_MAX_AGE, 3 × Bildabstand)` = 0,2 s war kürzer als der Abstand
+    zweier Ergebnisse (`POSE_INTERVAL` + Latenz + Frame-Raster, gemessen bis 0,54 s).
+  - Jeder Ausfall ließ alle Glieder verschwinden und setzte Filter (#100) und
+    Hysterese (#101) zurück.
+  - *Entscheidung:* Untergrenze des Budgets ist `POSE_INTERVAL + AGE_BUDGET_FRAMES ×
+    Bildabstand`, höchstens `AGE_BUDGET_CAP`. `POSE_MAX_AGE` bleibt 0,2 s, das Budget
+    passt sich also selbst an, wenn `POSE_INTERVAL` geändert wird.
+  - In den ersten 4 Frames nach Spielstart ist die Bildrate noch unbekannt
+    (`FramePace`-Aufwärmphase), dort gilt weiter 0,2 s.
 
 ## Abgleich mit der Aufgabenstellung (Stand 12.11.2026)
 Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.

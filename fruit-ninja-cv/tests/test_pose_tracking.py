@@ -303,3 +303,19 @@ def test_a_joint_lost_by_the_optical_flow_is_held_briefly_then_hidden():
     assert seen[:4] == [True] * 4                          # held within POSE_JOINT_HOLD
     assert not seen[4] and not seen[5]                     # ... and hidden afterwards
     assert np.allclose(held, sample_pose().points[15, :2], atol=1)   # at its last place
+
+
+# -- #116: the age budget must cover the time between two pose results ---------------------
+def test_the_pose_survives_the_gap_between_two_async_results():
+    # Live at 17 frames/s a result arrived only every 4th frame (POSE_INTERVAL + latency +
+    # frame grid): with the 0.2 s budget the pose was dropped right before the next one.
+    infer = _PollingInfer()
+    tracker = PoseTracker(infer, max_age=.2)
+    rate, poses = 17, []
+    for i in range(40):
+        now = 10.0 + i / rate
+        infer.result = (Result(sample_pose(), TEXTURE, now - .03, .03, i) if i % 4 == 0
+                        else None)
+        poses.append(tracker.update(TEXTURE, FULL_MASK, now=now, source=0))
+    # after FramePace's warm-up (4 intervals, once per game start) the rate is known
+    assert all(pose is not None for pose in poses[5:]), [p is not None for p in poses]
