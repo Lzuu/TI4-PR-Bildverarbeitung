@@ -52,7 +52,13 @@ def test_windows_canvas_keeps_screen_aspect():
 
 
 def test_windows_canvas_small_screen_not_upscaled():
-    assert main.canvas_size(1280, 720, "win32") == (1280, 720)
+    assert main.canvas_size(800, 480, "win32") == (800, 480)
+
+
+def test_windows_canvas_is_capped_at_the_reference_height():
+    # #97: more pixels cost frame time with the suit; the gameplay is tuned for this height
+    assert config.MAX_CANVAS_HEIGHT == config.REF_HEIGHT
+    assert main.canvas_size(1920, 1080, "win32") == (960, 540)
 
 
 def test_mac_canvas_unchanged():

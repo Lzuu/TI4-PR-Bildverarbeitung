@@ -857,6 +857,17 @@ Kamera ─► main (Loop, States, Input)
   (Rauschbild als Worst Case; praktisch alle Pixel innerhalb von 3), Test in
   `test_suit_rig.py`. Nicht geprüft: die Bildrate live am Demo-Laptop sowie die in #97
   vermutete Mehrkosten von `face` und `composite` gegenüber #54 (kein Beleg gefunden).
+- **Canvas-Höhe auf 540 Zeilen begrenzt (#97, 03.12.2026).** `MAX_CANVAS_HEIGHT` ist
+  jetzt gleich `REF_HEIGHT` (540, vorher 720). Grund: Greenscreen mit Anzug lief auf dem
+  Demo-Laptop bei Canvas 1080×720 mit nur 8 bis 11 fps (Frame 85 bis 92 ms im Median);
+  die Kosten von Anzug und Compositing wachsen mit der Fläche des Spielers (offline:
+  `dress` 19 ms bei Skala 1,0, 33 ms bei 1,6). Live-Stichprobe mit Canvas 810×540
+  (13 s, ein 10-s-Fenster): 12,6 fps, Frame 68 ms; `suit` 24 statt 38 ms, `composite`
+  9 statt 16 ms. Die Spielkonstanten sind für 540 Zeilen abgestimmt (Skala 1,0). Preis:
+  ein etwas weicheres Bild, das Fenster wird hochskaliert (`show` stieg auf 9 ms).
+  Das Ziel von 24 fps ist damit nicht erreicht. Weitere Optionen: Anzug nur in jedem
+  zweiten Frame (Flackerrisiko, vgl. #88) oder Ziel anpassen. Die Gesichtserkennung
+  lief in 53 % der Frames mit 22 ms Median und ist der größte Einzelposten (eigenes Issue).
 - **Übersicht für KI-Agenten.** `CLAUDE.md` enthält neben den Regeln Befehle,
   Modul-/Testtabelle und Fallstricke; `AGENTS.md` verweist darauf.
 
