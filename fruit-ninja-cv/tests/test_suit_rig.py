@@ -1,9 +1,19 @@
 """Render invariants; these test pixels and geometry, not a particular artwork."""
 import cv2
 import numpy as np
+import pytest
+
+import config
 
 from suit_rig import alpha_over, segment_transform, SuitRenderer, load_assets
 from test_pose_tracking import sample_pose
+
+
+@pytest.fixture(autouse=True)
+def _rig_style(monkeypatch):
+    """The tests in this file describe the articulated sprite suit (#121: 'rig');
+    the fabric-style tests switch it themselves."""
+    monkeypatch.setattr(config, "SUIT_STYLE", "rig")
 
 
 def test_alpha_over_uses_premultiplied_color_without_a_black_fringe():
@@ -426,3 +436,83 @@ def test_the_arm_layer_does_not_flip_when_depth_wavers_around_the_threshold():
     pose.points[[13, 15], 2] = 0                      # clearly in front again
     r.render(RAW.copy(), RAW, _body(45, 115), pose=pose, now=1)
     assert not _forearm_behind(r)
+
+
+# -- #117: the helmet is filtered over time instead of jumping with every face box ---------
+HEAD_RAW = np.full((200, 160, 3), 80, np.uint8)
+HEAD_MASK = np.full((200, 160), 255, np.uint8)
+
+
+def _helmet_x(r, x, now, source=0):
+    r.render(HEAD_RAW.copy(), HEAD_RAW, HEAD_MASK, face=(x, 30, 40, 50), now=now, source=source)
+    box = r.head[0]
+    return box[0] + box[2] / 2
+
+
+def test_a_face_box_jumping_every_third_frame_moves_the_helmet_much_less():
+    # YuNet every 3rd frame, eye-derived box in between: a few pixels apart (#59)
+    r = SuitRenderer()
+    raw = [58 + (4 if (i // 3) % 2 else -4) for i in range(60)]
+    out = [_helmet_x(r, x, i / 17) for i, x in enumerate(raw)]
+    assert np.abs(np.diff(out[17:])).mean() < 0.5 * np.abs(np.diff(raw[17:])).mean()
+
+
+def test_a_fast_head_movement_is_caught_up_within_two_frames():
+    r = SuitRenderer()
+    t = 0.0
+    for _ in range(10):
+        _helmet_x(r, 20, t); t += 1 / 17
+    x = 20
+    for _ in range(3):
+        x += 30; _helmet_x(r, x, t); t += 1 / 17
+    _helmet_x(r, x, t); t += 1 / 17
+    assert abs(_helmet_x(r, x, t) - (x + 20)) < 0.15 * 40
+
+
+def test_a_new_source_puts_the_helmet_at_once_on_the_new_face():
+    r = SuitRenderer()
+    for i in range(10):
+        _helmet_x(r, 10, i / 17, source=0)
+    assert _helmet_x(r, 100, 1.0, source=1) == 120
+
+
+# -- #121: fabric style -- the body is the mask, only torso and helmet follow the pose -------
+def _fabric(monkeypatch):
+    monkeypatch.setattr(config, "SUIT_STYLE", "fabric")
+
+
+def test_fabric_style_draws_only_the_torso_and_paints_the_rest_of_the_body(monkeypatch):
+    _fabric(monkeypatch)
+    raw = np.full((200, 160, 3), (40, 60, 90), np.uint8)
+    mask = np.zeros((200, 160), np.uint8); mask[20:200, 20:140] = 255
+    r = SuitRenderer()
+    out = r.render(raw.copy(), raw, mask, pose=sample_pose(), face=(64, 18, 32, 36), now=0)
+    assert [p['name'] for p in r.last_parts] == ['torso']
+    # an arm area outside the torso: suit fabric (light, cool), not the camera picture
+    assert out[150, 30].min() > 120 and not np.array_equal(out[150, 30], raw[150, 30])
+    assert np.array_equal(out[5, 5], raw[5, 5])              # outside the player: untouched
+
+
+def test_fabric_torso_height_does_not_depend_on_seen_hips(monkeypatch):
+    _fabric(monkeypatch)
+    raw = np.full((200, 160, 3), 80, np.uint8); mask = np.full((200, 160), 255, np.uint8)
+    heights = []
+    for hips_seen in (True, False):
+        pose = sample_pose()
+        if not hips_seen:
+            pose.confidence[[23, 24]] = 0
+        r = SuitRenderer(); r.render(raw.copy(), raw, mask, pose=pose, now=0)
+        quad = next(p for p in r.last_parts if p['name'] == 'torso')['endpoints']
+        heights.append(float(np.linalg.norm((quad[2] + quad[3]) / 2 - (quad[0] + quad[1]) / 2)))
+    assert heights[0] == pytest.approx(heights[1])
+
+
+def test_fabric_output_ignores_lost_or_jumping_arm_joints(monkeypatch):
+    _fabric(monkeypatch)
+    raw = np.full((200, 160, 3), 80, np.uint8); mask = np.full((200, 160), 255, np.uint8)
+    steady, broken = sample_pose(), sample_pose()
+    broken.confidence[[13, 15]] = 0                          # left elbow and wrist lost
+    broken.points[16, :2] = (10, 190)                        # right wrist jumps away
+    a = SuitRenderer().render(raw.copy(), raw, mask, pose=steady, now=0)
+    b = SuitRenderer().render(raw.copy(), raw, mask, pose=broken, now=0)
+    assert np.array_equal(a, b)

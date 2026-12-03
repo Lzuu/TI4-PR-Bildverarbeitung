@@ -210,7 +210,11 @@ class PoseEstimator:
         bbox = player.box
         try:
             if self.detector is not None:
-                if self._roi is None:
+                # The crop from the previous result's hip/scale aids is a feedback loop:
+                # on upper-body pictures it crept upwards until the pose was lost (#123).
+                # The detector re-anchors it every POSE_DETECT_EVERY inferences.
+                every = config.POSE_DETECT_EVERY
+                if self._roi is None or (every and self._calls % every == 0):
                     detected = self.detector(frame, mask, player)
                     if detected is not None:
                         self._roi = detected
@@ -385,7 +389,12 @@ class PoseTracker:
         # At a low frame rate a result is always older than max_age when it arrives; the
         # budget grows with the typical frame interval instead of dropping every pose (#88)
         self.pace.tick(now)
-        budget = self.pace.budget(self.max_age, config.AGE_BUDGET_FRAMES, config.AGE_BUDGET_CAP)
+        # A new result comes only every interval plus a few frames (latency, frame grid);
+        # a budget below that dropped the whole pose right before the next result (#116).
+        cadence = min(self.interval + config.AGE_BUDGET_FRAMES * (self.pace.interval or 0.0),
+                      config.AGE_BUDGET_CAP)
+        budget = self.pace.budget(max(self.max_age, cadence), config.AGE_BUDGET_FRAMES,
+                                  config.AGE_BUDGET_CAP)
         player = find_player(mask) if player is None else player
         if player is None:
             self.reset()

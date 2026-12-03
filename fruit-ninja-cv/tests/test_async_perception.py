@@ -92,7 +92,8 @@ def test_pose_model_loading_is_off_the_game_thread_and_failure_is_latched(monkey
     finally:w.close()
 
 
-def test_detector_only_runs_on_acquisition_and_after_pose_loss():
+def test_detector_only_runs_on_acquisition_and_after_pose_loss(monkeypatch):
+    monkeypatch.setattr(config,'POSE_DETECT_EVERY',0)        # the PERF-09 mode (#56)
     class Net:
         confidence=1.
         def setInput(self,blob):pass
@@ -206,3 +207,38 @@ def test_cadence_speeds_up_gradually_when_the_game_slows_down(monkeypatch):
     _, medium = _mask_availability(monkeypatch, .1, 30)
     _, slow = _mask_availability(monkeypatch, .35, 30)
     assert sum(fast) < sum(medium) <= sum(slow)
+
+
+class _CreepingNet:
+    """Every landmark, including the hip/scale aids 33/34, sits a little above the crop
+    centre -- like an upper-body picture whose hips are only guessed (#123)."""
+    def setInput(self,blob):pass
+    def getUnconnectedOutLayersNames(self):return ['landmarks','score']
+    def forward(self,names):
+        raw=np.zeros((39,5),np.float32);raw[:,:2]=(128,110);raw[:,3:]=10
+        raw[33,:2]=(128,118);raw[34,:2]=(128,30)
+        return [raw.reshape(1,-1),np.array([1.])]
+
+
+def _shoulder_heights(monkeypatch,every,n=10):
+    monkeypatch.setattr(config,'POSE_DETECT_EVERY',every)
+    calls=[]
+    def detector(frame,mask,player):calls.append(1);return np.float32([100,140]),np.float32([100,60])
+    estimator=p.PoseEstimator(_CreepingNet(),detector)
+    frame=np.zeros((200,200,3),np.uint8);mask=np.full((200,200),255,np.uint8)
+    heights=[float(estimator(frame,mask).points[11,1]) for _ in range(n)]
+    return heights,len(calls)
+
+
+def test_the_crop_is_anchored_by_the_detector_and_cannot_creep_away(monkeypatch):
+    heights,calls=_shoulder_heights(monkeypatch,1)
+    assert calls==10
+    assert max(heights)-min(heights)<1e-3
+
+
+def test_without_re_detection_the_crop_feedback_creeps_upwards(monkeypatch):
+    # documents why POSE_DETECT_EVERY exists: each crop comes from the previous result
+    # (after 7 calls the shrinking crop is dropped and re-detected -- the live 'snap back')
+    heights,calls=_shoulder_heights(monkeypatch,0,n=7)
+    assert calls==1
+    assert heights[-1]<heights[0]-5

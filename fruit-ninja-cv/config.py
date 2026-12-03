@@ -67,6 +67,8 @@ GREEN_UPPER_HSV = (95, 255, 255)
 GREEN_DOMINANCE = 18             # G must beat max(B, R) by this to count as backdrop
 GREEN_SCALE = 0.5                # Greenscreen on a scaled frame: 12.5 -> 4.3 ms at 1080x720, 0.1 % edge pixels differ (#42)
 SUIT_ENABLED = True              # Dress the cut-out player in a space suit (suit.py)
+SUIT_STYLE = "fabric"            # "fabric": suit cloth painted on the player mask, only torso and
+                                 # helmet follow the pose; "rig": limb sprites on the joints (#121)
 SUIT_FACE_DETECT_WIDTH = 320     # Face detection for placing the suit runs at this width
 SUIT_SIZE_TAU = 0.15             # Seconds, smoothing of suit size and waist width (#102)
 SUIT_ARM_BEHIND_ABOVE = 0.12     # An arm goes behind the torso above this depth (x suit width) ...
@@ -78,11 +80,16 @@ INFERENCE_CV_THREADS = 4        # Process-wide cap, set before worker startup (#
 ASYNC_MAX_MASK_AGE = 0.30       # Capture-time budget includes native forward latency (grows with a slow frame rate, #88)
 POSE_CONFIDENCE = 0.5            # Whole-person pose confidence
 POSE_INTERVAL = 0.10             # Seconds between pose inferences; LK follows interim movement
-POSE_MAX_AGE = 0.20              # Maximum extrapolation after last verified pose (seconds)
+POSE_DETECT_EVERY = 1            # Person detector re-anchors the pose crop every Nth inference; 0 = only
+                                 # after a loss (PERF-09). 0 let the crop creep upwards (#123)
+POSE_MAX_AGE = 0.40              # Maximum extrapolation after last verified pose (seconds); one empty
+                                 # inference must not drop the pose (live pose age up to 0.32 s, #116)
 POSE_FILTER_MIN_CUTOFF = 0.3     # One Euro filter on the joints (#100, smoothing.py): Hz at rest ...
 POSE_FILTER_BETA = 10.0          # ... plus this per body size/s of speed (MediaPipe: 0.05/80, made
                                  # for 30 Hz inference; ours is 10 Hz and jitters in steps)
 POSE_FILTER_D_CUTOFF = 1.0       # Hz, low-pass on the measured speed
+HELMET_FILTER_MIN_CUTOFF = 0.5   # One Euro filter on helmet centre/size/roll (#117): calmer than
+HELMET_FILTER_BETA = 1.0         # the joints; speed in head widths/s (roll: per 45 degrees)
 POSE_SHOW_ABOVE = 0.5            # A joint appears from this smoothed confidence ...
 POSE_HIDE_BELOW = 0.3            # ... and disappears only below this one (hysteresis, #101)
 POSE_VISIBILITY_TAU = 0.1        # Seconds, low-pass on the joint confidence (MediaPipe: alpha 0.1 per frame)

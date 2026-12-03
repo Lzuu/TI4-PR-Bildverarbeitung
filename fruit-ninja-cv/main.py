@@ -1252,5 +1252,7 @@ def _game_loop(cap, sounds, previews=None, identifier=None, worker=None):
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
+    parser.add_argument("--suit", choices=("fabric", "rig"), default=config.SUIT_STYLE,
+                        help="fabric: suit painted on the player mask; rig: limb sprites (#121)")
+    config.SUIT_STYLE = parser.parse_args().suit
     main()

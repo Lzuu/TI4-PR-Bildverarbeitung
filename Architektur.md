@@ -890,6 +890,19 @@ Kamera ─► main (Loop, States, Input)
   lief in 53 % der Frames mit 22 ms Median und ist der größte Einzelposten (eigenes Issue).
 - **Übersicht für KI-Agenten.** `CLAUDE.md` enthält neben den Regeln Befehle,
   Modul-/Testtabelle und Fallstricke; `AGENTS.md` verweist darauf.
+- **Pose-Ausschnitt per Detektor verankern (03.12.2026, #123, revidiert PERF-09).**
+  - *Befund:* Das Diagnose-Video lief offline durch die echte Pipeline (466 Inferenzen).
+    Der Ausschnitt jeder Inferenz kommt aus den Hilfspunkten 33/34 der vorigen.
+  - Bei Bildern, die nur den Oberkörper zeigen (Hüfte geschätzt), lief die Pose
+    schrittweise nach oben (Schultern 383 → 286 px in 0,6 s), bis eine Inferenz leer
+    war und alles zurücksprang. Live sah das aus, als werde der Anzug „nach oben
+    eingesaugt“.
+  - *Entscheidung:* Der Personendetektor verankert den Ausschnitt vor jeder Inferenz
+    (`POSE_DETECT_EVERY = 1`, `0` = bisher, nur nach Verlust).
+  - *Gemessen:* leere Inferenzen 58 → 0, Sprung der Schultern pro Inferenz im Median
+    8,4 → 2,7 px.
+  - *Preis:* Die Detektorzeit fällt bei jeder Inferenz an, laut PERF-09 rund 8 ms auf
+    dem Messrechner. Sie läuft im Inferenz-Thread, nicht in der Spielschleife.
 - **Pose-Gelenke mit One-Euro-Filter (03.12.2026, #100).**
   - *Problem:* Der Anzug sprang im Takt der Pose-Inferenz. Im asynchronen
     Standardpfad wurde jedes Netzergebnis roh übernommen, die frühere adaptive
@@ -940,6 +953,45 @@ Kamera ─► main (Loop, States, Input)
   - Die Armebene hat eine Hysterese: Ein Arm geht über `0.12 × Breite` nach hinten und
     kommt erst unter `0.04 × Breite` wieder nach vorn.
   - Ein Quellwechsel verwirft alle drei Zustände.
+- **Pose-Altersbudget deckt den Ergebnistakt (03.12.2026, #116).**
+  - *Befund live* (MacBook, Greenscreen, ~17 Bilder/s): Die Pose fiel 69-mal in 80 s für
+    1–2 Frames ganz aus.
+  - Das Budget `max(POSE_MAX_AGE, 3 × Bildabstand)` = 0,2 s war kürzer als der Abstand
+    zweier Ergebnisse (`POSE_INTERVAL` + Latenz + Frame-Raster, gemessen bis 0,54 s).
+  - Jeder Ausfall ließ alle Glieder verschwinden und setzte Filter (#100) und
+    Hysterese (#101) zurück.
+  - *Entscheidung:* Untergrenze des Budgets ist `POSE_INTERVAL + AGE_BUDGET_FRAMES ×
+    Bildabstand`, höchstens `AGE_BUDGET_CAP`. Das Budget passt sich also selbst an,
+    wenn `POSE_INTERVAL` geändert wird.
+  - Zusätzlich `POSE_MAX_AGE` 0,2 → 0,4 s: Live lieferte ab und zu eine Inferenz keine
+    Pose (Konfidenz zu niedrig), der Abstand verdoppelte sich, `pose_age` bis 0,32 s.
+    Mit nur der Untergrenze blieben 26 Lücken in 61 s, mit 0,4 s war es 1 in 49 s.
+  - Preis: Der optische Fluss führt die Pose bei einem echten Verlust bis zu 0,4 s weiter.
+- **Helm mit One-Euro-Filter (03.12.2026, #117).**
+  - *Problem:* Der Helm ruckelte im 3-Frame-Takt. Seine Box kommt abwechselnd von
+    YuNet und aus den Augen der Pose (#59). Die Position war bewusst ungeglättet,
+    die Größe nur bei weniger als 18 % Änderung pro Frame geglättet, die Neigung roh.
+  - *Entscheidung:* Mitte, Größe (Skala Kopfbreite) und Neigung (Skala 45°) laufen
+    durch `smoothing.OneEuroFilter`.
+  - Werte `HELMET_FILTER_MIN_CUTOFF 0.5`, `HELMET_FILTER_BETA 1`. Der Helm ist damit
+    ruhiger als die Gelenke.
+  - *Simulation:* ±4 px Sprung alle 3 Frames bei 17 Bildern/s ergibt 0,33 der
+    Rohbewegung. Nach einem sehr schnellen Schwenk (5 Kopfbreiten/s) liegt der Helm
+    2 Frames später noch 4 px daneben.
+  - Ein neuer Kopf (nach Verlust oder Quellwechsel) startet ohne Vorgeschichte.
+- **Anzug-Stil „Stoff auf Maske“ (03.12.2026, #121; vom Team nach Live-Test angenommen).**
+  - *Befund live* (Diagnose-Aufnahme, Greenscreen, 49 s):
+    - Die Kamera zeigt meist nur den Oberkörper, BlazePose rät Ellbogen und Hüfte.
+    - Unterarme und Handschuhe waren nur in 35–63 % der Frames da und wechselten
+      52–74-mal, auch mit Filter (#100), Hysterese (#101) und Budget-Fix (#116).
+    - Torso (Schultern) und Helm (Gesicht) waren zu 100 % da.
+    - Die Greenscreen-Maske ist ruhig.
+  - *Vorschlag:* `SUIT_STYLE = "fabric"`. Der Körper ist Stoff auf der Maske
+    (`suit.paint_fabric`), an der Pose hängen nur Torso-Sprite (nur Schultern, keine
+    Hüften) und Helm. Ohne Handschuhe greift das Lichtschwert an der Haut-Hand.
+  - `"rig"` bleibt als bisheriger Sprite-Anzug (`--suit rig`).
+  - *Preis:* Arme sind glatte Stoffröhren ohne Ärmel-Details. Arme vor der Brust
+    verschwinden hinter dem Torso-Sprite, der Stift bleibt sichtbar.
 
 ## Abgleich mit der Aufgabenstellung (Stand 12.11.2026)
 Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.
