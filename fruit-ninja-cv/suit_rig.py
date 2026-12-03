@@ -19,6 +19,9 @@ from perf import StageAccumulator
 
 logger = logging.getLogger(__name__)
 ASSET_DIR = Path(__file__).resolve().parent / "suit_assets"
+GLASS_UNIT = 2550.0  # uint8 glass value per unit of tint strength (255 = 0.1)
+GLASS_TINT = (220, 225, 230)
+HELMET_INTERIOR = (31, 34, 38)
 
 
 @dataclass
@@ -29,6 +32,8 @@ class Sprite:
     opening: np.ndarray = None
     glass_edge: np.ndarray = None  # helmet only: rim reflection in sprite pixels
     glass_x: np.ndarray = None  # helmet only: normalised x of each sprite column
+    opening8: np.ndarray = None  # helmet only: the aperture as uint8 0/255
+    opening_bounds: tuple = None  # helmet only: rectangle of the aperture
 
     @classmethod
     def prepare(cls, image):
@@ -111,7 +116,8 @@ def load_assets():
             if component == 0 or component == labels[0, 0]:
                 raise RuntimeError("Helmet needs a genuinely transparent enclosed aperture")
             hole = (labels == component).astype(np.uint8)
-            assets[name].opening = cv2.dilate(hole, np.ones((3, 3), np.uint8)).astype(np.float32)
+            hole_dilated = cv2.dilate(hole, np.ones((3, 3), np.uint8))
+            assets[name].opening = hole_dilated.astype(np.float32)
             x, y, bw, bh = cv2.boundingRect(hole)
             meta[name]["opening_center"] = [
                 (x + bw / 2) / image.shape[1],
@@ -127,8 +133,13 @@ def load_assets():
             nx = ((np.arange(w) - center[0]) / axes[0]).astype(np.float32)
             ny = ((np.arange(h) - center[1]) / axes[1]).astype(np.float32)
             edge = np.clip((nx[None, :] ** 2 + ny[:, None] ** 2 - 0.45) / 0.55, 0, 1)
-            assets[name].glass_edge = (0.018 * edge).astype(np.float32)
+            # Everything the helmet blends per frame is uint8 (cv2 SIMD, no float
+            # temporaries): the opening as 0..255, the glass strength in 0.1 steps
+            # (255 = strength 0.1; the largest strength is about 0.09).
+            assets[name].glass_edge = np.rint(0.018 * edge * GLASS_UNIT).astype(np.uint8)
             assets[name].glass_x = nx
+            assets[name].opening8 = (hole_dilated * 255).astype(np.uint8)
+            assets[name].opening_bounds = cv2.boundingRect(hole_dilated)
     return assets, meta
 
 
@@ -191,6 +202,13 @@ def alpha_over(frame, sprite, matrix, mask=None):
     keep = cv2.merge([255 - warped[:, :, 3]] * 3)
     roi[:] = cv2.add(warped[:, :, :3], cv2.multiply(roi, keep, scale=1 / 255))
     return frame
+
+
+def _lerp8(dst, src, alpha):
+    """dst * (1 - alpha) + src * alpha for uint8 images; ``alpha`` is uint8 0..255."""
+    a = cv2.merge([alpha] * 3)
+    return cv2.add(cv2.multiply(src, a, scale=1 / 255),
+                   cv2.multiply(dst, cv2.bitwise_not(a), scale=1 / 255))
 
 
 PLAYER_PAD = 50  # > largest sleeve padding (48) and the fabric blur margin (16)
@@ -449,16 +467,17 @@ class SuitRenderer:
         matrix = np.column_stack((linear, target - linear @ center)).astype(np.float32)
         # Glass is near-clear centrally; reflections stay at the lateral edge.
         glint = np.exp(-(((sprite.glass_x + 0.77 + 0.025 * np.sin(phase * 0.35)) / 0.065) ** 2))
-        glass = sprite.glass_edge + (glint[None, :] * 0.07).astype(np.float32)
-        # Opening and glass field share one warp. Paint camera pixels into the
-        # bounded aperture BEFORE shell and glass.
-        warped = _warp_roi(cv2.merge([sprite.opening, glass]), matrix, frame.shape)
+        glint8 = np.rint(glint * (0.07 * GLASS_UNIT)).astype(np.uint8)
+        glass = cv2.add(sprite.glass_edge, np.broadcast_to(glint8[None, :], sprite.glass_edge.shape))
+        # Opening and glass field share one warp (uint8, only the aperture's rectangle).
+        # Paint camera pixels into the bounded aperture BEFORE shell and glass.
+        warped = _warp_roi(cv2.merge([sprite.opening8, glass]), matrix, frame.shape,
+                           sprite.opening_bounds)
         if warped is not None:
             x0, y0, x1, y1, fields = warped
-            coverage, glass = fields[:, :, 0], fields[:, :, 1]
+            coverage, glass = cv2.split(fields)
             roi, raw = frame[y0:y1, x0:x1], original[y0:y1, x0:x1]
-            coverage = np.clip(coverage, 0, 1)
-            support = person_mask[y0:y1, x0:x1].astype(np.float32) / 255
+            support = person_mask[y0:y1, x0:x1].copy()
             # Keep actual face pixels even if the coarse person model has a hole.
             face_support = np.zeros(support.shape, np.uint8)
             cv2.ellipse(
@@ -472,19 +491,18 @@ class SuitRenderer:
                 -1,
                 cv2.LINE_AA,
             )
-            support = np.maximum(support, face_support / 255.0)
-            interior = np.array((31, 34, 38), np.float32)
-            camera = raw * support[:, :, None] + interior * (1 - support[:, :, None])
-            roi[:] = (camera * coverage[:, :, None] + roi * (1 - coverage[:, :, None])).astype(
-                np.uint8
-            )
+            support = cv2.max(support, face_support)
+            interior = np.empty_like(raw)
+            interior[:] = HELMET_INTERIOR
+            camera = _lerp8(interior, raw, support)
+            roi[:] = _lerp8(roi, camera, coverage)
         alpha_over(frame, sprite, matrix)
         if warped is not None:
-            strength = glass * coverage
-            tint = np.array((220, 225, 230), np.float32)
-            roi[:] = np.clip(
-                roi * (1 - strength[:, :, None]) + tint * strength[:, :, None], 0, 255
-            ).astype(np.uint8)
+            # glass 255 = strength 0.1: tint alpha (0..255) = glass * coverage / GLASS_UNIT
+            strength = cv2.multiply(glass, coverage, scale=1 / GLASS_UNIT)
+            tint = np.empty_like(roi)
+            tint[:] = GLASS_TINT
+            roi[:] = _lerp8(roi, tint, strength)
 
     def _fit_waist(self, quad, mask):
         """Skeletal hips are internal joints; the garment fits the outer body."""

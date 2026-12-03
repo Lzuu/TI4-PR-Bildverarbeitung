@@ -846,6 +846,17 @@ Kamera ─► main (Loop, States, Input)
   `p`), Bildrate mit Anzug und der Helm bei schneller Kopfbewegung. Das ist beim
   nächsten Test am Gerät nachzuholen; ein neues Issue entsteht nur, wenn dort ein
   Problem auftritt.
+- **Helm in uint8, Kosten nicht mehr von der Gesichtsgröße abhängig (#97, 03.12.2026).**
+  Die Live-Abnahme zeigte `suit_helmet` bei 50 ms (P95 158 ms) und Einbrüche auf 7 fps.
+  Ursache: `_helmet` rechnete Kamera-, Glas- und Tönungsmischung in float32 mit NumPy
+  über das ganze Helmrechteck; das wächst mit dem Gesicht (Messung, 960×720, Median:
+  100 px Gesichtsbreite 12,5 ms, 180 px 46 ms, 300 px 238 ms). Jetzt: Öffnung und Glas
+  als uint8 (Glasstärke in Schritten von 0,1, `GLASS_UNIT`), ein Warp nur über das
+  Rechteck der Öffnung, Mischen mit `cv2.multiply`/`cv2.add` (`_lerp8`). Danach
+  1,8 / 6,3 / 11,9 ms. Das Bild weicht vom Float-Stand um höchstens 4 Graustufen ab
+  (Rauschbild als Worst Case; praktisch alle Pixel innerhalb von 3), Test in
+  `test_suit_rig.py`. Nicht geprüft: die Bildrate live am Demo-Laptop sowie die in #97
+  vermutete Mehrkosten von `face` und `composite` gegenüber #54 (kein Beleg gefunden).
 - **Übersicht für KI-Agenten.** `CLAUDE.md` enthält neben den Regeln Befehle,
   Modul-/Testtabelle und Fallstricke; `AGENTS.md` verweist darauf.
 
