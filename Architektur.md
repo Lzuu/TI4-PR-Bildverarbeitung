@@ -859,6 +859,13 @@ Kamera ─► main (Loop, States, Input)
 - **Sammel-Issues aufgeteilt (12.11.2026).** Die Reviews #54 (Performance) und #55
   (Fehler, Aufräumen) bleiben als Übersicht; jedes Arbeitspaket hat ein eigenes Issue
   (#56 bis #74), damit eine Aufgabe klein und abgegrenzt bleibt.
+- **Performance-Review #54 abgeschlossen (03.12.2026).** Alle Arbeitspakete PERF-09
+  bis PERF-15 sind umgesetzt und gemergt (#56 bis #62; PRs #81, #83, #87, #90, #92,
+  #93, #94). Der Rechengewinn ist headless gemessen. Nicht geprüft ist die
+  Live-Abnahme am Demo-Laptop mit der ELP-Kamera: Stufen `read` und `show` (Taste
+  `p`), Bildrate mit Anzug und der Helm bei schneller Kopfbewegung. Das ist beim
+  nächsten Test am Gerät nachzuholen; ein neues Issue entsteht nur, wenn dort ein
+  Problem auftritt.
 - **Übersicht für KI-Agenten.** `CLAUDE.md` enthält neben den Regeln Befehle,
   Modul-/Testtabelle und Fallstricke; `AGENTS.md` verweist darauf.
 
