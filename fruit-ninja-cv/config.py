@@ -17,6 +17,7 @@ CAMERA_INDEX = 1          # Default only -- the camera chosen in the menu wins (
                           # Mac: 1 = FaceTime HD (0 = iPhone Continuity). Windows laptop: the
                           # ELP USB camera is index 2 (MSMF backend, see cameras.py).
 CAMERA_MAX_INDEX = 5      # Camera indices 0..4 are searched for the camera selection
+CAMERA_THREAD = True      # Read the camera in its own thread, newest picture only (#60, PERF-13)
 SETTINGS_FILE = os.path.join(BASE_DIR, "settings.json")   # Local settings (chosen camera), not in git
 # WIDTH/HEIGHT are the render canvas size. They default to 960x540 but are set to
 # the actual screen resolution at startup (fullscreen, responsive layout). SCALE is
@@ -67,14 +68,17 @@ GREEN_DOMINANCE = 18             # G must beat max(B, R) by this to count as bac
 GREEN_SCALE = 0.5                # Greenscreen on a scaled frame: 12.5 -> 4.3 ms at 1080x720, 0.1 % edge pixels differ (#42)
 SUIT_ENABLED = True              # Dress the cut-out player in a space suit (suit.py)
 SUIT_FACE_DETECT_WIDTH = 320     # Face detection for placing the suit runs at this width
+FACE_DETECT_EVERY = 3            # While the pose tracks the eyes, detect the face every Nth frame (#59)
 POSE_ENABLED = True             # OpenCV Zoo BlazePose ONNX, no extra Python dependency
 ASYNC_INFERENCE = True          # Single latest-only worker; False for comparison runs
 INFERENCE_CV_THREADS = 4        # Process-wide cap, set before worker startup (#56)
-ASYNC_MAX_MASK_AGE = 0.30       # Capture-time budget includes native forward latency
+ASYNC_MAX_MASK_AGE = 0.30       # Capture-time budget includes native forward latency (grows with a slow frame rate, #88)
 POSE_CONFIDENCE = 0.5            # Whole-person pose confidence
 POSE_INTERVAL = 0.10             # Seconds between pose inferences; LK follows interim movement
 POSE_MAX_AGE = 0.20              # Maximum extrapolation after last verified pose (seconds)
-SUIT_DIAGNOSTICS = False         # Aggregate timings once every 5 s (no per-frame logging)
+AGE_BUDGET_FRAMES = 3            # At a low frame rate the age limits above/below grow to this many
+                                 # frames ...
+AGE_BUDGET_CAP = 1.0             # ... but never beyond this many seconds (#88, frame_pace.py)
 
 # Background mode "yolo": cut the player out with a YOLOv8-seg person mask
 # (ONNX via cv2.dnn, no torch) so no green screen is needed. See yolo_seg.py.

@@ -79,6 +79,22 @@ Kamera ─► main (Loop, States, Input)
   Drehung mehr. Die bisherigen Tests mit sofortigem Handsprung/Handwechsel und
   Rückkehr in die Senkrechte wurden an dieses beabsichtigte Verhalten angepasst.
   Grenzen, Vorher/Nachher, Replay und Messungen: `docs/stable-saber-89/`.
+- **Anzug-Unterstufen in der gemeinsamen Performance-Diagnose (#62).**
+  `GameLoop` reicht seinen `FrameStats` über `suit.dress` optional an den Renderer
+  weiter. `StageAccumulator` sammelt die disjunkten Abschnitte Masken, Stoff,
+  Rig/Transformationen, Sprites, Helm und Originalpixel-Wiederherstellung lokal
+  pro Aufruf. Wiederholte Pässe werden vor `FrameStats.add` summiert: ein Sample
+  pro ausgeführter Unterstufe/Frame statt separater Medianwerte für Vorder- und
+  Hintergrund-Sprites. Die äußere Stufe `suit` bleibt die inklusive Gesamtzeit;
+  Unterstufen dürfen nicht zusätzlich zu ihr addiert werden. Bei fehlender
+  Geometrie werden nur tatsächlich ausgeführte Abschnitte erfasst. Die HUD-Zeilen
+  gruppieren Anzug und Unterstufen vorn, damit die auf zwölf Zeilen begrenzte
+  Anzeige sie nicht abschneidet. Log und CSV nutzen unverändert `FrameStats`.
+  Ohne übergebenen Empfänger erfolgen keine zusätzlichen Timer-Lesezugriffe.
+  Der wirkungslose CLI-Schalter samt Konstante ist entfernt. `last_ms` war bereits
+  durch #72 entfernt und wird nicht wieder eingeführt. Rendering und Reihenfolge
+  der Operationen bleiben unverändert; Bildvergleich und AST-Vergleich bestätigen
+  dies. Headless-Messung und Dokumentation: `docs/suit-timings-62/`.
 - **Comic-Grafiken und Laserschwert (#84, 26.11.2026).** Die fünf Frucht-PNGs
   wurden mit dem eingebauten Bildgenerator durch Comic-Sprites mit Konturen und
   Cel-Shading ersetzt. Körperanker, Größen-Cache und Schnittdarstellung bleiben
@@ -713,6 +729,85 @@ Kamera ─► main (Loop, States, Input)
     halten ≤ 3 ein. Bewusst so gelassen, weil der Fehler nicht sichtbar ist.
   - Die alten Vorschaubilder in `docs/suit-previews` (Porträt) stammten von einem älteren
     Stand. Neu erzeugt, alter und neuer Renderer liefern dort heute dasselbe Bild.
+- **Der Anzug flackert bei niedriger Bildrate (Fehler #88, `frame_pace.py`).**
+  Symptom: Raumanzug „flackert wie wild“, der Oberkörper wird nicht richtig erkannt. Das Log
+  des Laufs zeigte 3,5 FPS im Greenscreen-Modus (Stufe `suit` rund 180 ms). Reproduziert durch
+  die echte Schleife mit echten Kamerabildern, den echten Modellen und den Standard-Einstellungen
+  (`ASYNC_INFERENCE = True`):
+
+  | Modus | Bilder mit Maske | Pose im Anzug | Wechsel Pose an/aus | nach dem Fix: Pose / Wechsel |
+  |---|---:|---:|---:|---:|
+  | Greenscreen, asynchron | 100 % | 0 % | 0 | 100 % / 0 |
+  | Greenscreen, synchron | 100 % | 94 % | 8 | 100 % / 0 |
+  | YOLO, asynchron | 55 % | 17–45 % | 14–65 | 99 % / 2 (Masken 97 %) |
+  | YOLO, synchron | 96 % | 92 % | 12–14 | 100 % / 0 |
+
+  - **Ursache.** Die Altersgrenzen für Modell-Ergebnisse (`POSE_MAX_AGE` 0,2 s, `ASYNC_MAX_MASK_AGE`
+    0,3 s) sind für etwa 30 FPS gedacht. Bei 3 FPS ist das Ergebnis des vorigen Bildes beim Eintreffen
+    schon 0,3 s alt und wird verworfen: Der Anzug bekam nie eine Pose und fiel auf die grobe Ersatzdarstellung
+    zurück. Bei YOLO kam dazu der Takt: Nur jedes dritte Bild wurde berechnet (alle 0,9 s), die Maske war
+    für zwei von drei Bildern zu alt, diese Bilder hatten weder Weltraum noch Anzug. Auch ein einzelner
+    fehlgeschlagener Pose-Durchlauf ließ die Pose im synchronen Pfad für ein Bild verschwinden.
+  - **Lösung.** `FramePace` merkt sich den Median der letzten 8 Bildabstände (erst nach 4 Bildern).
+    Der Altersbudget ist `AGE_BUDGET_FRAMES` (3) typische Bilder lang, nie unter dem Basiswert, nie über
+    `AGE_BUDGET_CAP` (1 s), sodass ein wirklich altes Ergebnis weiter verworfen wird. Median statt Mittelwert:
+    Ein einzelner langer Frame (ein Aussetzer) ändert ihn nicht, ein dauerhaft langsames Spiel schon; der
+    vorhandene Vertrag „ein fehlgeschlagener Durchlauf lässt die Pose nach `max_age` verfallen“ bleibt bei
+    normaler Bildrate unverändert (getestet). Die optische Fluss-Verfolgung trägt die Pose über die Lücke.
+    Der YOLO-Takt wird so verkürzt, dass höchstens die Hälfte des Budgets zwischen zwei Berechnungen
+    vergeht (bei 30 FPS weiter jedes dritte Bild, bei 3 FPS jedes Bild); der Worker verwirft Zwischenstände
+    (latest-only), es entsteht kein Rückstau.
+  - **Nicht gelöst, bewusst getrennt.** Die niedrige Bildrate selbst (die Stufe `suit` braucht auf diesem
+    Laptop rund 180 ms) ist ein Performance-Thema (#58 bis #62). Und im Greenscreen-Modus zählt alles
+    Nicht-Grüne als Spieler: Hängt der grüne Hintergrund nur auf einem Teil des Bildes, ist die Maske
+    Person plus Wand (hier 73 % des Bildes). Dafür ist der YOLO-Modus gedacht. Eine automatische Warnung
+    ließ sich nicht sauber abgrenzen (eine große Person vor vollständigem Greenscreen deckt ebenfalls
+    viel Fläche ab).
+- **PERF-11 (#58): Feather nur im Rechteck der Maske.** `composite_space(..., feather>0)`
+  kopiert den Weltraum per `copyTo` dorthin, wo die Maske 0 ist. `distanceTransform`,
+  Gewicht und `blendLinear` laufen nur im Rechteck der Maske plus 1 px Rand, denn außerhalb
+  ist das Gewicht ohnehin 0. Das Bild ist bitgenau dasselbe (Test gegen die alte
+  Vollbildversion, auch bei weichen Maskenkanten, Löchern, mehreren Flecken und am
+  Bildrand). Szene `down` 960×720 auf dem M3: 2,0 → 0,7 ms, bei 1470×956: 4,1 → 1,5 ms;
+  mit seitlich ausgestreckten Armen ist das Rechteck groß (1,9 → 1,1 ms).
+  Den Vorschlag aus dem Issue, den Feather wegzulassen, wenn der Anzug darübermalt, habe
+  ich nicht umgesetzt: Dann müsste der Hintergrund wissen, was der Anzug später zeichnet,
+  und im Fall „Pose ohne Gesicht“ würde sich das Bild ändern. Die bitgenaue Variante spart
+  etwas weniger, ändert aber kein Verhalten.
+- **PERF-12 (#59): Gesichtserkennung nur jedes dritte Frame, solange die Pose die Augen
+  verfolgt.** `GameLoop._detect_face_for_suit` läuft nach der Pose. Sind beide Augenpunkte
+  gültig und hat der Renderer schon einen Kopf, wird die Erkennung bis zu
+  `FACE_DETECT_EVERY - 1` (2) Frames übersprungen. In diesen Frames bekommt `suit.dress`
+  `face=None`, und `SuitRenderer._head` leitet die Kopfbox aus den Augen ab (kalibriert an der
+  letzten Erkennung, `_face_calibration`). Ohne gültige Augen, ohne Kopf (Start, neue Quelle,
+  Ausfall) und im Gesichtsscan wird wie bisher in jedem Frame erkannt. Für die Handsuche des
+  Lichtschwerts ist `f.face_box` in übersprungenen Frames die Kopfbox des Renderers, damit
+  das Gesicht nie als Hand gilt. Die letzte erkannte Box wird bewusst nicht weiterverwendet:
+  Sie stünde bei Kopfbewegung zwei Frames lang still, die Augenpunkte bewegen sich mit.
+  Spart rund zwei Drittel der Erkennung (live 10,5 ms pro Erkennung auf dem M3).
+- **PERF-13 (#60): Kamera in eigenem Lese-Thread.** Gemessen auf dem M3: `read` 15–20 ms im
+  Median (Schwelle im Issue: 5 ms). `cameras.LatestFrameReader` ruft `cap.read()` in einem
+  eigenen Thread auf (OpenCV gibt dabei die GIL frei) und hält nur das neueste Bild. `read()`
+  gibt das neueste noch nicht abgeholte Bild zurück; ältere werden verworfen, damit ein
+  langsamer Loop immer das aktuelle Kamerabild zeigt. Gibt es noch keins, wartet es bis zu
+  1 s, dann zählt der Aufruf als Fehlversuch wie bisher. Thread-Besitz: Nur der Reader liest
+  die Capture. `Camera.switch` und `Camera.release` stoppen ihn (Join) vor `cap.release()`,
+  `open_first` und `switch` starten ihn neu. Abschaltbar über `config.CAMERA_THREAD`. Echte
+  Kamera mit 80 ms simulierter Arbeit pro Frame: `read` 20,0 → 0,1 ms im Median, 61 → 75
+  Frames in 6 s.
+- **PERF-14 (#61): Kleine Posten.** Gemessen bei 1470×956 und Maßstab 1,53 auf dem M3.
+  - `Blade.draw`: Kopie und Mischung der Glühschicht nur im Rechteck der Spur plus halber
+    Linienbreite. Bitgenau wie vorher. 0,85 → 0,08 ms.
+  - `_dim`: `cv2.convertScaleAbs(frame, frame, 1 - alpha)` statt einer schwarzen
+    Vollbildkopie mit `addWeighted`. Für alle verwendeten Alphas bitgenau. 0,87 → 0,46 ms.
+  - `draw_saber`: Beide Glühschichten bleiben. Die äußere (Sigma ≥ `GLOW_QUARTER_SIGMA`, 20,
+    also Vollbild ab Maßstab 1,43) wird auf einer Leinwand in Viertel- statt halber Größe
+    gezeichnet und weichgezeichnet. Das Sigma auf der Leinwand bleibt ≥ 5 px; die Lichtmenge
+    weicht beim echten Schwert um weniger als 3 % ab, im Mittel um gut 1 Graustufe. Bei kleinerem
+    Sigma würde die Viertelgröße die Linie dicker machen (14 % mehr Licht bei Maßstab 1,0),
+    deshalb gilt die Schwelle. 2,94 → 1,18 ms. Eine Schicht wegzulassen hätte den Look
+    geändert, das war nicht nötig.
+  - `find_hand` (nur ohne Handschuh) bleibt wie im Issue vorgesehen unverändert.
 
 ## Qualitätssicherung
 - **Tests:** `fruit-ninja-cv/tests/` (pytest), laufen ohne Kamera/GUI.

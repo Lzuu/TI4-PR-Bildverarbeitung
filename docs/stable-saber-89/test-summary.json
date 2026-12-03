@@ -1,8 +1,8 @@
 {
-  "tests": "646",
+  "tests": "698",
   "failures": "0",
   "errors": "0",
   "skipped": "17",
-  "time": "9.899",
-  "passed": 629
+  "time": "14.216",
+  "passed": 681
 }
