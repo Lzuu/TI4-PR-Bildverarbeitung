@@ -1,7 +1,8 @@
 # Modul-Referenz
 
-Hier steht **für jede Datei, wofür sie zuständig ist**. Alle Python-Module liegen in
-`fruit-ninja-cv/`. Die Spalte „Tests“ nennt die Testdatei in `fruit-ninja-cv/tests/`.
+Hier steht **für jede Datei, wofür sie zuständig ist**. Wie die Algorithmen im Einzelnen
+funktionieren, steht in der [Technischen Dokumentation](Technische-Dokumentation). Alle
+Python-Module liegen in `fruit-ninja-cv/`. Die Spalte „Tests“ nennt die Testdatei in `fruit-ninja-cv/tests/`.
 
 Inhalt: [Einstieg](#einstieg-und-schleife) · [Spiellogik](#spiellogik) ·
 [Kamera und Stift](#kamera-und-stifteingabe) · [Spieler erkennen](#spieler-erkennen) ·
@@ -198,9 +199,10 @@ Tests: `test_suit_rig.py`, `test_suit_perf.py`, `test_suit_timings.py`.
 stabilisiert** (Glättung, Ausreißerfilter, Halten bei kurzem Verlust, Ausblenden bei
 langem). Der Griff sitzt am Handschuh des Anzugs (`glove_grips`) oder an der per
 Hautfarbe gefundenen Hand (`skin_mask`, `find_hand`). `draw_saber` zeichnet die cyanfarbene
-Klinge mit Glühen; `glove_occlusion` lässt Finger über den Griff. **Die Spitze bleibt
-immer am gemessenen Stiftpunkt**, nur die Darstellung wird geglättet; geschnitten wird
-mit dem Stiftpunkt. Tests: `test_lightsaber.py`, `test_saber_stability.py`.
+Klinge mit Glühen; `glove_occlusion` lässt Finger über den Griff. Die gezeichnete Spitze
+dämpft Zittern, liegt aber höchstens 3 px (mal Skala) neben dem gemessenen Stiftpunkt;
+**geschnitten wird immer mit den unveränderten Live-Messungen** des Stifts, nie mit dem
+Schwert. Tests: `test_lightsaber.py`, `test_saber_stability.py`.
 
 ### `saber_art.py`
 Lädt das **Griff-Material** aus `weapon_assets/laser-sword.png` (nur der Metallgriff,

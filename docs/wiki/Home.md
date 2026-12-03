@@ -16,6 +16,7 @@ ist. Es ersetzt nicht `Architektur.md` (Entscheidungsverlauf) und nicht die READ
 | das Spiel installieren und starten | [Erste Schritte](Erste-Schritte) |
 | wissen, wie man spielt und welche Tasten es gibt | [Spielablauf und Bedienung](Spielablauf-und-Bedienung) |
 | verstehen, wie ein Kamerabild zum Spielbild wird | [Architektur-Überblick](Architektur-Ueberblick) |
+| wissen, wie die Algorithmen im Detail funktionieren | [Technische Dokumentation](Technische-Dokumentation) |
 | wissen, wofür eine bestimmte Datei da ist | [Modul-Referenz](Modul-Referenz) |
 | einen Wert (Tempo, Schwellen, Größen) ändern | [Konfiguration](Konfiguration) |
 | Bilder, Sounds und Modelle verstehen | [Assets und Modelle](Assets-und-Modelle) |
