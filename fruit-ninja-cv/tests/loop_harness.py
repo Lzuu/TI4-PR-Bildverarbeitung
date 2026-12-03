@@ -4,6 +4,8 @@ Integration tests for things that only show up when several modules work
 together in ``main._run_game_loop`` (frame order, camera/mode changes).
 """
 
+import time
+
 import cv2
 import numpy as np
 
@@ -49,15 +51,41 @@ class FakeCamera:
         pass
 
 
+class _FrameClock:
+    """Stands in for the ``time`` module in ``main``: ``monotonic()`` advances only
+    between frames, by a fixed interval, so frame timestamps do not depend on how
+    fast the test machine runs the loop (#99). Everything else is the real module."""
+
+    def __init__(self, interval):
+        self.interval = interval
+        self.t = 1000.0
+
+    def tick(self):
+        self.t += self.interval
+
+    def monotonic(self):
+        return self.t
+
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+
 def run_loop(monkeypatch, tmp_path, camera, frames_to_run, keys=None, on_frame=None,
-             identifier=None, yolo_start=None, **cfg):
+             identifier=None, yolo_start=None, frame_interval=None, **cfg):
     """Run ``_run_game_loop`` for ``frames_to_run`` frames, then quit.
 
     ``keys``: {frame_number: keycode}; ``on_frame(n, mouse_cb)`` runs before each
     waitKey (e.g. to click; returning True ends the run); ``cfg`` overrides config values for this run.
     ``yolo_start`` replaces the background thread that loads YOLO; by default
     the model is loaded synchronously so the tests stay deterministic.
+    ``frame_interval``: seconds between frames as the loop sees them; by default
+    the real clock is used. Set it when a test depends on speeds (pen movement per
+    second), which a fast machine would otherwise inflate.
     """
+    clock = None
+    if frame_interval is not None:
+        clock = _FrameClock(frame_interval)
+        monkeypatch.setattr(m, "time", clock)
     settings = dict(SETTINGS_FILE=str(tmp_path / "settings.json"),
                     HIGHSCORE_FILE=str(tmp_path / "hs.json"),
                     YOLO_ENABLED=False, POSE_ENABLED=False, ASYNC_INFERENCE=False, MIRROR=False, FULLSCREEN=False,
@@ -70,6 +98,8 @@ def run_loop(monkeypatch, tmp_path, camera, frames_to_run, keys=None, on_frame=N
 
     def wait_key(_delay):
         state["n"] += 1
+        if clock is not None:
+            clock.tick()
         if on_frame is not None and on_frame(state["n"], state["mouse"]) is True:
             return ord("q")                      # on_frame asked to stop early
         if state["n"] >= frames_to_run:
