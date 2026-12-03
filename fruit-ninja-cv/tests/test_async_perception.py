@@ -68,7 +68,7 @@ def test_pose_uses_capture_age_and_aligns_the_inference_frame_before_flow(monkey
     captured=np.full_like(frame,70)
     infer.result=Result(sample_pose(),captured,10.,.04,1)
     seen=[]
-    monkeypatch.setattr(tracker,'_flow',lambda gray:seen.append(tracker._gray.copy()))
+    monkeypatch.setattr(tracker,'_flow',lambda gray,now:seen.append(tracker._gray.copy()))
     assert tracker.update(frame,mask,now=10.1,source=0) is not None
     assert (seen[0]==70).all()
     infer.result=None

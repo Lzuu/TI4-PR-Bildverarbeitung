@@ -68,6 +68,9 @@ GREEN_DOMINANCE = 18             # G must beat max(B, R) by this to count as bac
 GREEN_SCALE = 0.5                # Greenscreen on a scaled frame: 12.5 -> 4.3 ms at 1080x720, 0.1 % edge pixels differ (#42)
 SUIT_ENABLED = True              # Dress the cut-out player in a space suit (suit.py)
 SUIT_FACE_DETECT_WIDTH = 320     # Face detection for placing the suit runs at this width
+SUIT_SIZE_TAU = 0.15             # Seconds, smoothing of suit size and waist width (#102)
+SUIT_ARM_BEHIND_ABOVE = 0.12     # An arm goes behind the torso above this depth (x suit width) ...
+SUIT_ARM_FRONT_BELOW = 0.04      # ... and comes back in front only below this one (#102)
 FACE_DETECT_EVERY = 3            # While the pose tracks the eyes, detect the face every Nth frame (#59)
 POSE_ENABLED = True             # OpenCV Zoo BlazePose ONNX, no extra Python dependency
 ASYNC_INFERENCE = True          # Single latest-only worker; False for comparison runs
@@ -76,6 +79,14 @@ ASYNC_MAX_MASK_AGE = 0.30       # Capture-time budget includes native forward la
 POSE_CONFIDENCE = 0.5            # Whole-person pose confidence
 POSE_INTERVAL = 0.10             # Seconds between pose inferences; LK follows interim movement
 POSE_MAX_AGE = 0.20              # Maximum extrapolation after last verified pose (seconds)
+POSE_FILTER_MIN_CUTOFF = 0.3     # One Euro filter on the joints (#100, smoothing.py): Hz at rest ...
+POSE_FILTER_BETA = 10.0          # ... plus this per body size/s of speed (MediaPipe: 0.05/80, made
+                                 # for 30 Hz inference; ours is 10 Hz and jitters in steps)
+POSE_FILTER_D_CUTOFF = 1.0       # Hz, low-pass on the measured speed
+POSE_SHOW_ABOVE = 0.5            # A joint appears from this smoothed confidence ...
+POSE_HIDE_BELOW = 0.3            # ... and disappears only below this one (hysteresis, #101)
+POSE_VISIBILITY_TAU = 0.1        # Seconds, low-pass on the joint confidence (MediaPipe: alpha 0.1 per frame)
+POSE_JOINT_HOLD = 0.15           # A joint the optical flow lost stays this long at its last place
 AGE_BUDGET_FRAMES = 3            # At a low frame rate the age limits above/below grow to this many
                                  # frames ...
 AGE_BUDGET_CAP = 1.0             # ... but never beyond this many seconds (#88, frame_pace.py)
