@@ -76,4 +76,5 @@ Kamera oder der Hintergrundmodus, werden alte Ergebnisse verworfen.
 | Darstellung | `fruit_sprites.py`, `heart.py`, `utils.py` |
 | Ton und Messung | `sound.py`, `perf.py` |
 
-Jede Datei einzeln: [Modul-Referenz](Modul-Referenz).
+Jede Datei einzeln: [Modul-Referenz](Modul-Referenz). Die Algorithmen im Detail:
+[Technische Dokumentation](Technische-Dokumentation).
