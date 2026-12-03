@@ -26,6 +26,7 @@ Bildverarbeitungs-Pipeline ab.
 
 ## Dokumentation
 - **[aufgabenstellung.md](aufgabenstellung.md)** – offizielle Aufgabenstellung und Anforderungen.
+- **[Wiki](docs/wiki/Home.md)** – Einstieg und Nachschlagewerk: Bedienung, Aufbau, jede Datei einzeln erklärt.
 - **[Architektur.md](Architektur.md)** – Aufbau, Module, Architekturentscheidungen.
 - **[fruit-ninja-cv/README.md](fruit-ninja-cv/README.md)** – Start, Steuerung, Tuning, Tests.
 
