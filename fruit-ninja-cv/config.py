@@ -67,6 +67,8 @@ GREEN_UPPER_HSV = (95, 255, 255)
 GREEN_DOMINANCE = 18             # G must beat max(B, R) by this to count as backdrop
 GREEN_SCALE = 0.5                # Greenscreen on a scaled frame: 12.5 -> 4.3 ms at 1080x720, 0.1 % edge pixels differ (#42)
 SUIT_ENABLED = True              # Dress the cut-out player in a space suit (suit.py)
+SUIT_STYLE = "fabric"            # "fabric": suit cloth painted on the player mask, only torso and
+                                 # helmet follow the pose; "rig": limb sprites on the joints (#121)
 SUIT_FACE_DETECT_WIDTH = 320     # Face detection for placing the suit runs at this width
 SUIT_SIZE_TAU = 0.15             # Seconds, smoothing of suit size and waist width (#102)
 SUIT_ARM_BEHIND_ABOVE = 0.12     # An arm goes behind the torso above this depth (x suit width) ...

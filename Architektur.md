@@ -964,6 +964,19 @@ Kamera ─► main (Loop, States, Input)
     Rohbewegung. Nach einem sehr schnellen Schwenk (5 Kopfbreiten/s) liegt der Helm
     2 Frames später noch 4 px daneben.
   - Ein neuer Kopf (nach Verlust oder Quellwechsel) startet ohne Vorgeschichte.
+- **VORSCHLAG, Entscheidung offen: Anzug-Stil „Stoff auf Maske“ (03.12.2026, #121).**
+  - *Befund live* (Diagnose-Aufnahme, Greenscreen, 49 s):
+    - Die Kamera zeigt meist nur den Oberkörper, BlazePose rät Ellbogen und Hüfte.
+    - Unterarme und Handschuhe waren nur in 35–63 % der Frames da und wechselten
+      52–74-mal, auch mit Filter (#100), Hysterese (#101) und Budget-Fix (#116).
+    - Torso (Schultern) und Helm (Gesicht) waren zu 100 % da.
+    - Die Greenscreen-Maske ist ruhig.
+  - *Vorschlag:* `SUIT_STYLE = "fabric"`. Der Körper ist Stoff auf der Maske
+    (`suit.paint_fabric`), an der Pose hängen nur Torso-Sprite (nur Schultern, keine
+    Hüften) und Helm. Ohne Handschuhe greift das Lichtschwert an der Haut-Hand.
+  - `"rig"` bleibt als bisheriger Sprite-Anzug (`--suit rig`).
+  - *Preis:* Arme sind glatte Stoffröhren ohne Ärmel-Details. Arme vor der Brust
+    verschwinden hinter dem Torso-Sprite, der Stift bleibt sichtbar.
 
 ## Abgleich mit der Aufgabenstellung (Stand 12.11.2026)
 Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.

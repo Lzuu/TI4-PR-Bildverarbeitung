@@ -11,6 +11,8 @@ import cv2
 import numpy as np
 import pytest
 
+import config
+
 from pose_tracking import find_player
 from suit_rig import SuitRenderer, _soft_inner_clip, clip_masks
 from tools.preview_suit import scene
@@ -21,7 +23,8 @@ REFERENCE = {'side': (136, 93), 'cross': (314, 93)}
 
 
 @pytest.mark.parametrize('kind', sorted(REFERENCE))
-def test_render_matches_the_picture_before_the_rewrite(kind):
+def test_render_matches_the_picture_before_the_rewrite(kind, monkeypatch):
+    monkeypatch.setattr(config, 'SUIT_STYLE', 'rig')         # references show the sprite rig (#121)
     expected = cv2.imread(str(DATA / f'suit_ref_{kind}.png'))
     raw, mask, pose, face, keep = scene(kind)
     out = SuitRenderer().render(raw.copy(), raw, mask, pose, face, keep, now=.7)

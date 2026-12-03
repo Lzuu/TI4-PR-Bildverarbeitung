@@ -451,7 +451,9 @@ class SuitRenderer:
         if pose is not None and all(pose.valid(i) for i in (11, 12)):
             shoulders = pose.points[[11, 12], :2].copy()
             shoulders = shoulders[np.argsort(shoulders[:, 0])]
-            if all(pose.valid(i) for i in (23, 24)):
+            # Fabric style: the hips are mostly outside the picture and only guessed by
+            # the pose; the torso hangs on the shoulders alone so it cannot jump (#121).
+            if config.SUIT_STYLE != "fabric" and all(pose.valid(i) for i in (23, 24)):
                 hips = pose.points[[23, 24], :2].copy()
                 hips = hips[np.argsort(hips[:, 0])]
             else:
@@ -639,7 +641,8 @@ class SuitRenderer:
                     center = (quad[0] + quad[1]) / 2
                     half = span / length * max(length, width * 1.1) / 2
                     quad[0], quad[1] = center - half, center + half
-            if width >= 8:
+            if width >= 8 and config.SUIT_STYLE != "fabric":
+                # Limb sprites only in the rig style; with fabric the body is the mask (#121).
                 for side, indices in [
                     ("l", (11, 13, 15, 19, 23, 25, 27, 31)),
                     ("r", (12, 14, 16, 20, 24, 26, 28, 32)),
