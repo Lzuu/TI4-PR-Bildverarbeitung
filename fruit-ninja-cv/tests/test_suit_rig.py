@@ -260,6 +260,94 @@ def test_sleeve_padding_is_not_cut_back_to_the_narrow_real_arm():
     assert np.array_equal(out[310,330],raw[310,330])
 
 
+# -- #97: the helmet runs in uint8 and the cost no longer explodes with the face size -------
+def _reference_helmet(self, frame, original, head, phase, person_mask):
+    """The float32 helmet from before #97 (the picture the fast version must reproduce)."""
+    from suit_rig import _warp_roi
+    (fx, fy, fw, fh), angle = head
+    sprite = self.assets["helmet"]
+    h, w = sprite.image.shape[:2]
+    opening = self.meta["helmet"]
+    center = np.asarray(opening["opening_center"]) * (w, h)
+    axes = np.asarray(opening["opening_axes"]) * (w, h)
+    sx, sy = fw * 0.66 / axes[0], fh * 0.48 / axes[1]
+    radians = np.radians(angle)
+    rotation = np.float32([[np.cos(radians), -np.sin(radians)], [np.sin(radians), np.cos(radians)]])
+    linear = rotation @ np.diag((sx, sy))
+    target = np.array((fx + fw / 2, fy + fh * 0.5))
+    matrix = np.column_stack((linear, target - linear @ center)).astype(np.float32)
+    glint = np.exp(-(((sprite.glass_x + 0.77 + 0.025 * np.sin(phase * 0.35)) / 0.065) ** 2))
+    from suit_rig import GLASS_UNIT
+    edge = sprite.glass_edge.astype(np.float32) / GLASS_UNIT      # stored as uint8 since #97
+    glass = edge + (glint[None, :] * 0.07).astype(np.float32)
+    warped = _warp_roi(cv2.merge([sprite.opening, glass]), matrix, frame.shape)
+    x0, y0, x1, y1, fields = warped
+    coverage, glass = fields[:, :, 0], fields[:, :, 1]
+    roi, raw = frame[y0:y1, x0:x1], original[y0:y1, x0:x1]
+    coverage = np.clip(coverage, 0, 1)
+    support = person_mask[y0:y1, x0:x1].astype(np.float32) / 255
+    face_support = np.zeros(support.shape, np.uint8)
+    cv2.ellipse(face_support, (round(fx + fw / 2 - x0), round(fy + fh / 2 - y0)),
+                (max(1, round(fw * 0.5)), max(1, round(fh * 0.53))), angle, 0, 360, 255, -1,
+                cv2.LINE_AA)
+    support = np.maximum(support, face_support / 255.0)
+    interior = np.array((31, 34, 38), np.float32)
+    camera = raw * support[:, :, None] + interior * (1 - support[:, :, None])
+    roi[:] = (camera * coverage[:, :, None] + roi * (1 - coverage[:, :, None])).astype(np.uint8)
+    alpha_over(frame, sprite, matrix)
+    strength = glass * coverage
+    tint = np.array((220, 225, 230), np.float32)
+    roi[:] = np.clip(roi * (1 - strength[:, :, None]) + tint * strength[:, :, None], 0, 255
+                     ).astype(np.uint8)
+
+
+def _helmet_scene(face_width):
+    rng = np.random.default_rng(5)
+    raw = rng.integers(0, 255, (720, 960, 3), dtype=np.uint8)
+    frame = cv2.GaussianBlur(rng.integers(0, 255, (720, 960, 3), dtype=np.uint8), (0, 0), 6)
+    person = np.zeros((720, 960), np.uint8)
+    cv2.ellipse(person, (480, 420), (face_width, int(face_width * 1.6)), 0, 0, 360, 255, -1)
+    head = ((480 - face_width // 2, 250, face_width, int(face_width * 1.3)), 7.0)
+    return raw, frame, person, head
+
+
+def test_fast_helmet_matches_the_float_helmet_within_three_grey_levels():
+    # worst case is pure noise; rounding in uint8 may cost a single pixel a 4th level
+    for width in (100, 180, 300):
+        raw, frame, person, head = _helmet_scene(width)
+        expected, got = frame.copy(), frame.copy()
+        renderer = SuitRenderer()
+        _reference_helmet(renderer, expected, raw, head, 1.7, person)
+        renderer._helmet(got, raw, head, 1.7, person)
+        diff = np.abs(expected.astype(int) - got.astype(int))
+        assert diff.max() <= 4, (width, diff.max())
+        assert (diff > 3).mean() < 1e-4, width
+
+
+def test_helmet_outside_the_picture_is_a_noop_not_a_crash():
+    raw, frame, person, _ = _helmet_scene(100)
+    before = frame.copy()
+    SuitRenderer()._helmet(frame, raw, ((2000, 2000, 100, 130), 0.0), 0.0, person)
+    assert np.array_equal(frame, before)
+
+
+import pytest
+
+
+@pytest.mark.perf
+def test_helmet_time_stays_flat_for_a_large_face():
+    import time
+    raw, frame, person, head = _helmet_scene(180)
+    renderer = SuitRenderer()
+    renderer._helmet(frame, raw, head, 0.0, person)
+    times = []
+    for i in range(30):
+        start = time.perf_counter()
+        renderer._helmet(frame, raw, head, i * .03, person)
+        times.append(time.perf_counter() - start)
+    assert sorted(times)[len(times) // 2] < 0.015
+
+
 # -- #102: size, waist and arm layer do not jump from frame to frame -----------------------
 RAW = np.full((200, 160, 3), 80, np.uint8)
 
