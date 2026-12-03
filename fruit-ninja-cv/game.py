@@ -23,6 +23,8 @@ class Game:
     in real time. ``rng`` makes throws reproducible in tests.
     """
 
+    POWERUPS = False                       # only the challenge mode has power-ups (#126)
+
     def __init__(self, width, height, difficulty=None, sounds=None, rng=random):
         self.width = width
         self.height = height
@@ -107,7 +109,7 @@ class Game:
         Advance real-time effects before collision handling. Source changes discard
         unfinished gestures. No simulated/held saber positions enter this path.
         """
-        if self.game_over:
+        if self.game_over or not self.POWERUPS:
             return
         self.powerups.tick(now)
         if source != self._pen_source:
@@ -135,7 +137,7 @@ class Game:
 
     def _new_fruit(self):
         """One thrown object; the challenge mode adds direction fruits here."""
-        if (self.powerups.available
+        if (self.POWERUPS and self.powerups.available
                 and not any(isinstance(f, PowerFruit) and not f.sliced for f in self.fruits)
                 and self.rng.random() < config.POWERUP_SPAWN_SHARE):
             return PowerFruit(self.width, self.height, self.rng.choice(KINDS), self.difficulty, self.rng)
@@ -239,7 +241,8 @@ class Game:
             draw_heart(frame, (hx + i * int(40 * s), int(78 * s)), hsize)
         draw_text(frame, self.difficulty.name, (int(16 * s), int(120 * s)),
                   scale=0.6, color=(200, 200, 200))
-        self.powerups.draw(frame)
+        if self.POWERUPS:
+            self.powerups.draw(frame)
         if config.CIRCLE_DEBUG and self.gesture.samples:
             import cv2
             import numpy as np
