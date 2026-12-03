@@ -2,6 +2,7 @@
 import cv2
 import numpy as np
 
+import config
 import pose_tracking
 from pose_tracking import Pose, PoseTracker, find_player, crop_transform, decode_landmarks, detector_anchors, oriented_crop
 
@@ -318,4 +319,20 @@ def test_the_pose_survives_the_gap_between_two_async_results():
                         else None)
         poses.append(tracker.update(TEXTURE, FULL_MASK, now=now, source=0))
     # after FramePace's warm-up (4 intervals, once per game start) the rate is known
+    assert all(pose is not None for pose in poses[5:]), [p is not None for p in poses]
+
+
+def test_one_inference_without_a_pose_does_not_drop_it():
+    # Live, a single inference sometimes finds no pose (low confidence); the next one
+    # comes a whole interval later. That alone must not make the suit blink (#116).
+    infer = _PollingInfer()
+    tracker = PoseTracker(infer, max_age=config.POSE_MAX_AGE)
+    rate, poses = 17, []
+    for i in range(60):
+        now = 10.0 + i / rate
+        # a result every 3rd frame, every second of them empty: pose age up to ~0.32 s,
+        # as measured live (max pose_age_ms 300-320)
+        fresh = i % 3 == 0 and (i // 3) % 2 == 0
+        infer.result = Result(sample_pose(), TEXTURE, now - .03, .03, i) if fresh else None
+        poses.append(tracker.update(TEXTURE, FULL_MASK, now=now, source=0))
     assert all(pose is not None for pose in poses[5:]), [p is not None for p in poses]

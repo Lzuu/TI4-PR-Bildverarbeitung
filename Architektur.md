@@ -948,10 +948,12 @@ Kamera ─► main (Loop, States, Input)
   - Jeder Ausfall ließ alle Glieder verschwinden und setzte Filter (#100) und
     Hysterese (#101) zurück.
   - *Entscheidung:* Untergrenze des Budgets ist `POSE_INTERVAL + AGE_BUDGET_FRAMES ×
-    Bildabstand`, höchstens `AGE_BUDGET_CAP`. `POSE_MAX_AGE` bleibt 0,2 s, das Budget
-    passt sich also selbst an, wenn `POSE_INTERVAL` geändert wird.
-  - In den ersten 4 Frames nach Spielstart ist die Bildrate noch unbekannt
-    (`FramePace`-Aufwärmphase), dort gilt weiter 0,2 s.
+    Bildabstand`, höchstens `AGE_BUDGET_CAP`. Das Budget passt sich also selbst an,
+    wenn `POSE_INTERVAL` geändert wird.
+  - Zusätzlich `POSE_MAX_AGE` 0,2 → 0,4 s: Live lieferte ab und zu eine Inferenz keine
+    Pose (Konfidenz zu niedrig), der Abstand verdoppelte sich, `pose_age` bis 0,32 s.
+    Mit nur der Untergrenze blieben 26 Lücken in 61 s, mit 0,4 s war es 1 in 49 s.
+  - Preis: Der optische Fluss führt die Pose bei einem echten Verlust bis zu 0,4 s weiter.
 - **Helm mit One-Euro-Filter (03.12.2026, #117).**
   - *Problem:* Der Helm ruckelte im 3-Frame-Takt. Seine Box kommt abwechselnd von
     YuNet und aus den Augen der Pose (#59). Die Position war bewusst ungeglättet,
