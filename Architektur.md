@@ -869,6 +869,20 @@ Kamera ─► main (Loop, States, Input)
     0,3 bis 0,5, bei einer Verzögerung von 1,6 % der Körpergröße.
   - *Kosten:* 0,01 ms pro Frame.
   - *Offen:* Die Live-Abnahme mit der Kamera fehlt.
+- **Gelenk-Sichtbarkeit mit Hysterese und Haltezeit (03.12.2026, #101).**
+  - *Problem:* Arme, Handschuhe und Hüften des Anzugs blinkten. `Pose.valid` prüfte
+    hart auf Konfidenz 0,5. Verlor der optische Fluss ein Gelenk, setzte `_flow` dessen
+    Konfidenz sofort auf 0, und das Glied fehlte bis zur nächsten Inferenz.
+  - *Entscheidung:* Die Konfidenz läuft durch einen Tiefpass mit Zeitkonstante
+    `POSE_VISIBILITY_TAU = 0.1` s. Die Idee stammt von MediaPipes
+    `VisibilitySmoothingCalculator`, hier zeitbasiert statt pro Frame.
+  - Hysterese: Ein Gelenk erscheint ab 0,5 und verschwindet erst unter 0,3. Das
+    Ergebnis trägt `PoseTracker` als `Pose.shown` ein, `valid()` nutzt es.
+  - Ein Gelenk, das LK verliert, bleibt an seiner letzten Stelle. Nach
+    `POSE_JOINT_HOLD = 0.15` s verschwindet es sofort, ein neues Netzergebnis frischt es auf.
+  - Ein dauerhaft unsicheres Gelenk wird weiter nicht gezeichnet: Es gibt keine
+    erfundenen Glieder.
+  - *Preis:* Ein neu auftauchendes Gelenk erscheint rund 0,07 s später.
 
 ## Abgleich mit der Aufgabenstellung (Stand 12.11.2026)
 Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.

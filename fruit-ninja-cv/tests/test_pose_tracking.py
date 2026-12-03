@@ -236,13 +236,70 @@ def test_a_new_source_starts_without_gliding_from_the_old_position():
 
 
 def test_a_joint_that_reappears_is_not_pulled_from_its_old_place():
-    poses = [sample_pose() for _ in range(3)] + [sample_pose(), sample_pose()]
-    poses[3].confidence[15] = 0                       # wrist lost for one inference
-    poses[4].points[15, :2] = (10, 190)               # ... and found far away
+    poses = [sample_pose() for _ in range(12)]
+    for pose in poses[3:11]:
+        pose.confidence[15] = 0                       # wrist lost long enough to be hidden
+    poses[11].points[15, :2] = (10, 190)              # ... and found far away
     answers = iter(poses)
     tracker = PoseTracker(lambda f, m, p: next(answers), interval=0)
     frame = np.zeros((200, 160, 3), np.uint8)
     mask = np.full((200, 160), 255, np.uint8)
-    for i in range(5):
+    shown = []
+    for i in range(12):
         pose = tracker.update(frame, mask, now=i / 30, source=0)
+        shown.append(pose.valid(15))
+    assert not shown[10]
     assert np.allclose(pose.points[15, :2], (10, 190))
+
+
+# -- #101: joints do not blink: smoothed visibility with hysteresis, short hold after LK loss --
+def test_pose_valid_uses_the_shown_mask_when_the_tracker_set_one():
+    pose = sample_pose()
+    pose.confidence[15] = .4
+    assert not pose.valid(15)
+    pose.shown = np.ones(33, bool)
+    assert pose.valid(15) and pose.copy().valid(15)
+    pose.shown[11] = False
+    assert not pose.valid(11)
+
+
+def _sync_run(poses, rate=30):
+    answers = iter(poses)
+    tracker = PoseTracker(lambda f, m, p: next(answers), interval=0)
+    return [tracker.update(TEXTURE, FULL_MASK, now=10.0 + i / rate, source=0)
+            for i in range(len(poses))]
+
+
+def test_a_joint_whose_confidence_wavers_around_the_threshold_does_not_blink():
+    poses = [sample_pose() for _ in range(30)]
+    for i, pose in enumerate(poses):
+        pose.confidence[15] = .55 if i % 2 == 0 else .42
+    shown = [pose.valid(15) for pose in _sync_run(poses)]
+    assert all(shown), shown
+
+
+def test_a_joint_that_stays_uncertain_is_never_drawn():
+    poses = [sample_pose() for _ in range(30)]
+    for pose in poses:
+        pose.confidence[15] = .25
+    assert not any(pose.valid(15) for pose in _sync_run(poses))
+
+
+def test_a_joint_lost_by_the_optical_flow_is_held_briefly_then_hidden():
+    rng = np.random.default_rng(7)
+    infer = _PollingInfer()
+    tracker = PoseTracker(infer, max_age=.3)
+    infer.result = Result(sample_pose(), TEXTURE, 9.99, .01, 0)
+    assert tracker.update(TEXTURE, FULL_MASK, now=10.0, source=0).valid(15)
+    infer.result = None
+    seen = []
+    for i, now in enumerate((10.033, 10.067, 10.1, 10.2, 10.25, 10.28)):
+        # from the second frame on every image is new noise: LK loses all joints at 10.067
+        frame = TEXTURE if i == 0 else rng.integers(0, 255, TEXTURE.shape, dtype=np.uint8)
+        pose = tracker.update(frame, FULL_MASK, now=now, source=0)
+        seen.append(pose.valid(15))
+        if i == 3:
+            held = pose.points[15, :2].copy()
+    assert seen[:4] == [True] * 4                          # held within POSE_JOINT_HOLD
+    assert not seen[4] and not seen[5]                     # ... and hidden afterwards
+    assert np.allclose(held, sample_pose().points[15, :2], atol=1)   # at its last place

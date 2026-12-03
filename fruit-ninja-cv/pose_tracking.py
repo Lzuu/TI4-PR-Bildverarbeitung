@@ -8,6 +8,7 @@ Model layout: OpenCV Zoo pose_estimation_mediapipe (Apache-2.0).
 
 from dataclasses import dataclass
 import logging
+import math
 from pathlib import Path
 import time
 
@@ -54,13 +55,22 @@ def ensure_model(model_dir=MODEL_DIR, download=True, kind="landmarks"):
 
 @dataclass
 class Pose:
-    """33 image-space xyz points; confidence combines visibility and presence."""
+    """33 image-space xyz points; confidence combines visibility and presence.
+
+    ``shown``: set by ``PoseTracker`` -- which joints count as visible after the
+    hysteresis (#101). Without it a joint is valid from a confidence of 0.5.
+    """
 
     points: np.ndarray
     confidence: np.ndarray
+    shown: np.ndarray = None
 
-    def valid(self, index, threshold=0.5):
-        return self.confidence[index] >= threshold and bool(np.isfinite(self.points[index]).all())
+    def valid(self, index, threshold=None):
+        if threshold is None and self.shown is not None:
+            ok = bool(self.shown[index])
+        else:
+            ok = self.confidence[index] >= (0.5 if threshold is None else threshold)
+        return ok and bool(np.isfinite(self.points[index]).all())
 
     def segment(self, start, end):
         if not self.valid(start) or not self.valid(end):
@@ -68,7 +78,8 @@ class Pose:
         return self.points[[start, end], :2].copy()
 
     def copy(self):
-        return Pose(self.points.copy(), self.confidence.copy())
+        shown = None if self.shown is None else self.shown.copy()
+        return Pose(self.points.copy(), self.confidence.copy(), shown)
 
 
 def crop_transform(bbox, size=256, margin=1.15):
@@ -259,8 +270,10 @@ class PoseEstimator:
 class PoseTracker:
     """Optical flow between inferences, One Euro filter on the output, bounded by real time.
 
-    Only a verified network result refreshes age. Failed LK tracks lose their
-    confidence, and source/body loss resets immediately. No bbox-made limbs.
+    Only a verified network result refreshes age. A joint the optical flow loses
+    stays at its last place for at most ``POSE_JOINT_HOLD`` seconds; visibility is
+    low-pass filtered and switched with hysteresis (#101). Source/body loss resets
+    immediately. No bbox-made limbs.
     ``current`` stays unfiltered (the optical flow continues from the measured
     points); only the returned pose is filtered, on both paths (#100).
     """
@@ -280,19 +293,55 @@ class PoseTracker:
         self._gray = None
         self._source = None
         self._box = None
-        self._shown = None               # joints that were valid in the last returned pose
-        self.filter.reset()
+        self._clear_output()
         if hasattr(self.infer, "reset"):
             self.infer.reset()
 
-    def _filtered(self, now, box):
-        """``current`` with its joints filtered over time (#100).
+    def _clear_output(self):
+        self._shown = None               # joints shown in the last returned pose
+        self._visibility = None          # low-pass filtered confidence (#101)
+        self._lost = None                # per joint: time LK lost it, NaN while tracked
+        self._out_time = None
+        self.filter.reset()
 
-        A joint that was not valid in the last returned pose starts afresh, so it
+    def _measured(self, pose):
+        """A verified network result replaces the tracked pose."""
+        self.current = pose.copy()
+        self._lost = np.full(len(pose.confidence), np.nan)
+
+    def _visible(self, now):
+        """Smoothed visibility and the joints shown, with hysteresis (#101).
+
+        A joint appears from ``POSE_SHOW_ABOVE`` and disappears only below
+        ``POSE_HIDE_BELOW``; one that LK lost longer than ``POSE_JOINT_HOLD`` ago
+        disappears at once.
+        """
+        confidence = self.current.confidence
+        expired = np.isfinite(self._lost) & (now - self._lost > config.POSE_JOINT_HOLD)
+        confidence[expired] = 0               # LK no longer follows it either
+        if self._visibility is None or self._out_time is None:
+            visibility = confidence.astype(np.float64)
+        else:
+            dt = max(0.0, now - self._out_time)
+            alpha = 1 - math.exp(-dt / config.POSE_VISIBILITY_TAU)
+            visibility = self._visibility + alpha * (confidence - self._visibility)
+        visibility[expired] = 0
+        if self._shown is None:
+            shown = visibility >= config.POSE_SHOW_ABOVE
+        else:
+            shown = np.where(self._shown, visibility >= config.POSE_HIDE_BELOW,
+                             visibility >= config.POSE_SHOW_ABOVE)
+        shown &= np.isfinite(self.current.points).all(axis=1)
+        return visibility, shown
+
+    def _filtered(self, now, box):
+        """``current`` with smoothed visibility and joints filtered over time (#100).
+
+        A joint that was not shown in the last returned pose starts afresh, so it
         never glides in from where it was lost.
         """
+        visibility, valid = self._visible(now)
         pose = self.current.copy()
-        valid = (pose.confidence >= 0.5) & np.isfinite(pose.points).all(axis=1)
         if valid.sum() >= 2:
             xy = pose.points[valid, :2]
             scale = float((xy.max(axis=0) - xy.min(axis=0)).mean())
@@ -300,10 +349,12 @@ class PoseTracker:
             scale = (box[2] + box[3]) / 2
         restart = None if self._shown is None else ~self._shown
         pose.points = self.filter(pose.points, now, scale, restart).astype(np.float32)
-        self._shown = valid
+        pose.confidence = visibility.astype(np.float32)
+        pose.shown = valid
+        self._shown, self._visibility, self._out_time = valid, visibility, now
         return pose
 
-    def _flow(self, gray):
+    def _flow(self, gray, now):
         if self.current is None or self._gray is None:
             return
         ids = np.flatnonzero(self.current.confidence >= 0.5)
@@ -319,12 +370,15 @@ class PoseTracker:
             maxLevel=3,
             criteria=(cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 20, 0.03),
         )
-        if moved is None:
-            self.current.confidence[ids] = 0
-            return
-        good = ok.ravel().astype(bool) & (error.ravel() < 35)
-        self.current.points[ids[good], :2] = moved.reshape(-1, 2)[good]
-        self.current.confidence[ids[~good]] = 0
+        good = (
+            np.zeros(len(ids), bool) if moved is None
+            else ok.ravel().astype(bool) & (error.ravel() < 35)
+        )
+        if moved is not None:
+            self.current.points[ids[good], :2] = moved.reshape(-1, 2)[good]
+        # A lost joint keeps its last place; _visible hides it after POSE_JOINT_HOLD.
+        lost = ids[~good]
+        self._lost[lost] = np.where(np.isnan(self._lost[lost]), now, self._lost[lost])
 
     def update(self, frame, mask, now=None, source=None, captured_at=None, player=None):
         now = time.monotonic() if now is None else now
@@ -355,24 +409,23 @@ class PoseTracker:
                 and result.value is not None
                 and now - result.captured_at <= budget
             ):
-                self.current = result.value.copy()
+                self._measured(result.value)
                 self._last_verified = result.captured_at
                 self._gray = cv2.cvtColor(result.frame, cv2.COLOR_BGR2GRAY)
-            self._flow(gray)
+            self._flow(gray, now)
         elif self._last_inference is not None and now - self._last_inference < self.interval:
-            self._flow(gray)
+            self._flow(gray, now)
         else:
             self._last_inference = now
             measured = self.infer(frame, mask, player) if self.infer is not None else None
             if measured is not None:
-                self.current = measured.copy()
+                self._measured(measured)
                 self._last_verified = now
         self._gray = gray
         if self._last_verified is None or now - self._last_verified > budget:
             self.current = None
         if self.current is None:
-            self.filter.reset()
-            self._shown = None
+            self._clear_output()
             return None
         return self._filtered(now, box)
 
