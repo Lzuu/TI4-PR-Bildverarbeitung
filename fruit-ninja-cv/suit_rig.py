@@ -8,12 +8,14 @@ from dataclasses import dataclass
 from functools import lru_cache
 import json
 import logging
+import math
 from pathlib import Path
 import time
 
 import cv2
 import numpy as np
 
+import config
 from pose_tracking import find_player
 from perf import StageAccumulator
 
@@ -193,6 +195,16 @@ def alpha_over(frame, sprite, matrix, mask=None):
     return frame
 
 
+def _ease(old, new, then, now):
+    """Move ``old`` towards ``new`` with time constant ``SUIT_SIZE_TAU`` (#102).
+
+    Without a previous value or a usable time the new value is taken as it is.
+    """
+    if old is None or then is None or now is None or not now > then:
+        return new
+    return old + (1 - math.exp(-(now - then) / config.SUIT_SIZE_TAU)) * (new - old)
+
+
 PLAYER_PAD = 50  # > largest sleeve padding (48) and the fabric blur margin (16)
 
 
@@ -279,16 +291,23 @@ class SuitRenderer:
         self._shape = None
         self.last_parts = []
         self._widths = {}
-        self._body_size = None
         self._face_calibration = None
+        self._clear_fit()
+
+    def _clear_fit(self):
+        self._body_size = None
+        self._size_time = None
+        self._waist = None               # smoothed garment width at the hips (#102)
+        self._waist_time = None
+        self._arm_behind = {}            # (asset, side) -> drawn behind the torso (#102)
 
     def reset(self):
         self.head = None
         self._head_time = None
         self.last_parts = []
         self._widths = {}
-        self._body_size = None
         self._face_calibration = None
+        self._clear_fit()
 
     def _head(self, face, pose, now):
         measured = face if face is not None else face_from_pose(pose)
@@ -329,11 +348,12 @@ class SuitRenderer:
             self.head = None
         return self.head
 
-    def body_scale(self, pose, mask):
+    def body_scale(self, pose, mask, now=None):
         """One shared garment size from shoulders and robust torso cross-sections.
 
         These are image-space widths, not an inferred physical circumference.
         Keep a generous fit and never resize left/right limbs independently.
+        With ``now`` the size follows the measurement smoothed over time (#102).
         """
         shoulder = float(np.linalg.norm(pose.points[11, :2] - pose.points[12, :2]))
         if shoulder < 8:
@@ -358,9 +378,8 @@ class SuitRenderer:
             samples.append(right - left)
         measured = max(shoulder, float(np.percentile(samples, 35)) * 1.12 if samples else shoulder)
         measured = min(measured, shoulder * 1.65)
-        if self._body_size is not None and abs(measured / self._body_size - 1) < 0.15:
-            measured = self._body_size * 0.6 + measured * 0.4
-        self._body_size = measured
+        measured = _ease(self._body_size, measured, self._size_time, now)
+        self._body_size, self._size_time = measured, now
         return measured
 
     def _limb(self, asset, label, a, b, width, pose, mask=None, torso=None):
@@ -486,7 +505,7 @@ class SuitRenderer:
                 roi * (1 - strength[:, :, None]) + tint * strength[:, :, None], 0, 255
             ).astype(np.uint8)
 
-    def _fit_waist(self, quad, mask):
+    def _fit_waist(self, quad, mask, now=None):
         """Skeletal hips are internal joints; the garment fits the outer body."""
         center = (quad[2] + quad[3]) / 2
         y, x = round(float(center[1])), round(float(center[0]))
@@ -503,6 +522,8 @@ class SuitRenderer:
         if length < 2:
             return quad
         target = float(np.clip((right - left) * 0.85, length * 0.85, shoulder * 2.1))
+        target = _ease(self._waist, target, self._waist_time, now)
+        self._waist, self._waist_time = target, now
         fitted = quad.copy()
         fitted[2] = center - hip / length * target / 2
         fitted[3] = center + hip / length * target / 2
@@ -578,11 +599,11 @@ class SuitRenderer:
         with timings.stage("suit_rig"):
             width = 0
             if pose is not None and pose.segment(11, 12) is not None:
-                width = self.body_scale(pose, player)
+                width = self.body_scale(pose, player, now)
             commands = []
             quad = self._torso(pose, bbox, face_box)
             if quad is not None and pose is not None:
-                quad = self._fit_waist(quad, player)
+                quad = self._fit_waist(quad, player, now)
                 span = quad[1] - quad[0]
                 length = float(np.linalg.norm(span))
                 if length > 2 and width >= 8:
@@ -606,8 +627,15 @@ class SuitRenderer:
                         )
                         if part is not None:
                             # Far arms go behind the torso; near forearms cross in front.
-                            if "arm" in asset and np.mean(pose.points[[a, b], 2]) > width * 0.12:
-                                layer = 5
+                            # Hysteresis: a noisy depth must not flip the layer (#102).
+                            if "arm" in asset:
+                                key = (asset, side)
+                                limit = (config.SUIT_ARM_FRONT_BELOW if self._arm_behind.get(key)
+                                         else config.SUIT_ARM_BEHIND_ABOVE)
+                                behind = np.mean(pose.points[[a, b], 2]) > width * limit
+                                self._arm_behind[key] = bool(behind)
+                                if behind:
+                                    layer = 5
                             commands.append((layer, part))
                     hand = pose.segment(wr, fi)
                     if hand is None and pose.segment(el, wr) is not None:

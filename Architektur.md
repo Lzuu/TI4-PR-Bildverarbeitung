@@ -883,6 +883,21 @@ Kamera ─► main (Loop, States, Input)
   - Ein dauerhaft unsicheres Gelenk wird weiter nicht gezeichnet: Es gibt keine
     erfundenen Glieder.
   - *Preis:* Ein neu auftauchendes Gelenk erscheint rund 0,07 s später.
+- **Anzuggröße, Taille und Armebene zeitlich stabil (03.12.2026, #102).**
+  - *Problem:* Der Anzug „atmete“ auch bei ruhigen Gelenken.
+    - Die Breite wird in jedem Frame aus Masken-Scanlines gemessen. Geglättet wurde
+      nur unter 15 % Änderung, und zwar pro Frame statt pro Zeit.
+    - Die Taille hatte keine Glättung.
+    - Ob ein Arm hinter dem Torso liegt, entschied eine einzige Schwelle auf dem
+      verrauschten z-Wert.
+  - *Entscheidung:* Größe und Taille folgen der Messung exponentiell mit
+    `SUIT_SIZE_TAU = 0.15` s, zeitbasiert und ohne Sonderfall für große Änderungen.
+    Eine echte Größenänderung (Schritt auf die Kamera zu) ist nach 0,5 s zu über 95 %
+    übernommen. Ein Maskenrand, der von Frame zu Frame flackert, wirkt nur noch zu
+    rund 11 %.
+  - Die Armebene hat eine Hysterese: Ein Arm geht über `0.12 × Breite` nach hinten und
+    kommt erst unter `0.04 × Breite` wieder nach vorn.
+  - Ein Quellwechsel verwirft alle drei Zustände.
 
 ## Abgleich mit der Aufgabenstellung (Stand 12.11.2026)
 Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.
