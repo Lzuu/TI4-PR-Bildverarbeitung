@@ -620,6 +620,9 @@ class _EndedGame:
     def update(self, blade, dt, motion=None):
         pass
 
+    def observe_pen(self, point, now, source=None):
+        pass
+
     def draw_feedback(self, frame):
         pass
 

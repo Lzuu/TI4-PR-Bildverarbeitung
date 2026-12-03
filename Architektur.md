@@ -59,6 +59,26 @@ Kamera ─► main (Loop, States, Input)
 5. `Game.draw` + `Blade.draw` + HUD zeichnen ins Frame; `main` zeigt es an.
 
 ## Architekturentscheidungen (ADR-Kurzform)
+- **Power-ups durch Kreisgesten (#34).** `circle_gesture.py` analysiert ausschließlich
+  aktuelle kamerabasierte Stiftmessungen mit Aufnahmezeitstempeln. Ein begrenzter
+  Puffer, zeitabhängige Glättung (12 ms), Größen-/Zeitgrenzen, Kreisschluss,
+  Radiusstreuung und kohärenter Winkeldurchlauf verwerfen offene Bögen und Zittern.
+  Tracking-Lücken, Sprünge sowie Kamera-/Farbwechsel unterbrechen die Bahn; die
+  visuelle Haltefunktion des Laserschwerts liefert niemals Gestenpositionen.
+  `powerups.py` trennt Ein-Platz-Inventar, explizite monotone Echtzeit und lokale
+  Symbolgrafik von der Spiellogik. `Game.observe_pen` aktualisiert Effekte vor den
+  Kollisionen, auch bei fehlendem Stift; `Game.update` verlangsamt nur Simulation,
+  Würfe und Kombofenster. Die vorhandene maximale Physik-Schrittweite verlängert
+  keine Effektlaufzeit. Zeitlupe, Doppelpunkte und Einmal-Schild gelten auch für
+  Challenges, deren Countdown und Richtungs-/Tempoauswertung unverändert bleiben.
+  Doppelpunkte multiplizieren normale und Richtungsschnitte, nicht Komboboni.
+  Schild verhindert einmal das bisherige Bomben-Game-over, nicht verpasste Früchte.
+  Spezialfrüchte geben keine Punkte/Kombos und verursachen beim Verpassen keinen
+  Lebensverlust. Höchstens eine ungeschnittene Spezialfrucht ist unterwegs;
+  voller Vorrat/aktiver Effekt blockieren weitere Würfe. Neustart/Game-over räumen
+  alle Feature-Zustände ab. Keine neuen Modelle oder Abhängigkeiten. Synthetische
+  Auswertung und Vorschau: `fruit-ninja-cv/docs/powerups-34/`; menschliche Live-Tests
+  sind noch erforderlich, synthetische Quoten sind keine Webcam-Erkennungsquote.
 - **Integriertes, stabiles Laserschwert (#89).** Die Ursache des pinken Saums war
   die Kombination aus cyanfarbener Bildklinge und zusätzlichem Halo/Trail in
   Erkennungsfarbe. Waffe und Spur nutzen jetzt ein eigenes `SABER_COLOR`. Die

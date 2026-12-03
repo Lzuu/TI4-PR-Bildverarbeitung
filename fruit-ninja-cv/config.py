@@ -173,6 +173,21 @@ CUT_MIN_SPEED = 1.0              # Minimum cut speed in field widths per second
 CUT_TOLERANCE_DEG = 30           # Maximum angle between the arrow and the stroke
 CUT_HINT_FRACTION = 0.3          # A too-slow swipe above this share of CUT_MIN_SPEED gets a hint
 
+# Power-ups (#34): real seconds; circle distances in field widths.
+POWERUP_SPAWN_SHARE = 0.12
+POWERUP_SLOW_SECONDS = 3.0
+POWERUP_DOUBLE_SECONDS = 5.0
+POWERUP_SHIELD_SECONDS = 8.0
+POWERUP_SLOW_SCALE = 0.5
+CIRCLE_WINDOW = 2.5
+CIRCLE_MIN_SECONDS = 0.45
+CIRCLE_MIN_RADIUS = 0.045
+CIRCLE_MAX_RADIUS = 0.30
+CIRCLE_MAX_GAP = 0.30
+CIRCLE_MAX_SPEED = 4.0
+CIRCLE_COOLDOWN = 1.0
+CIRCLE_DEBUG = False
+
 # ---------------------------------------------------------------------------
 # Highscore
 # ---------------------------------------------------------------------------

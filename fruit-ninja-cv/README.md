@@ -9,6 +9,30 @@ Projekt im Modul **Bildverarbeitung** (TI, Semester 4 – HS Albstadt-Sigmaringe
 Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
 
 ## Features
+- **Power-ups per Kreisgeste (#34):** Spezialfrucht mit Uhr, x2 oder Schild
+  schneiden. Oben rechts zeigt ein Vorratsplatz die gespeicherte Fähigkeit.
+  Anschließend mit dem farbigen Stift einen geschlossenen Kreis zeichnen
+  (beide Drehrichtungen). Uhr: **3 s halbe Geschwindigkeit**; x2: **5 s doppelte
+  Schnittpunkte**; Schild: **ein Bombentreffer**, spätestens nach **8 s** verbraucht.
+  Anzeige und Effekt-Timer laufen in Echtzeit, auch bei Zeitlupe. Verpasste normale
+  Früchte kosten weiterhin Leben; ein ungeschützter Bombentreffer beendet den Lauf.
+  Gilt in Klassik und Challenge; Richtungsschnitte werden ebenfalls verdoppelt,
+  Komboboni bleiben gleich. Spezialfrüchte geben selbst keine Punkte und beim
+  Verpassen keine Strafe. Genau ein Vorratsplatz, keine Stapelung; erst nach
+  Verbrauch/Ablauf erscheinen weitere Spezialfrüchte. Neustart/Game-over leeren ihn.
+  Start und Installation bleiben gleich (`python main.py`), keine neue Abhängigkeit.
+  Grenzen: Kreisradius **4,5–30 % der Bildbreite**, Dauer **0,45–2,5 s**, mindestens
+  sechs Messpunkte. Bei niedriger Bildrate langsamer zeichnen (bei 8 fps mindestens
+  ca. 0,65 s); Stift muss sichtbar bleiben. Erkennungslücken über 0,3 s oder
+  Geschwindigkeiten über 4 Bildbreiten/s verwerfen die laufende Bahn.
+  Start-/Endabstand höchstens 55 % des Radius, Radiusstreuung höchstens 22 %,
+  Achsenverhältnis mindestens 0,65, Winkeldurchlauf 5,6–7,3 rad mit mindestens
+  85 % Richtungskohärenz. Sperrzeit nach Erkennung: 1 s. Dies sind Ausgangswerte,
+  keine bereits mit Personen validierte Kalibrierung.
+  Konfiguration in `config.py`: `POWERUP_*`, `CIRCLE_*`; `CIRCLE_DEBUG=True` zeigt
+  Bahn, Radius und Winkel. Vorschau und synthetische Auswertung ohne Kamera:
+  `python tools/preview_powerups.py`; Ergebnisse und ausstehende Live-Prüfungen
+  unter [docs/powerups-34](docs/powerups-34/README.md).
 - **Asynchrone Erkennung (#56):** YOLO und Pose laufen in einem gemeinsamen
   Hintergrund-Worker. Neue Bilder ersetzen wartende Aufträge; das Spiel wartet
   nicht auf Modellladen oder Inferenz. Taste `p` zeigt weiterhin die Stufenzeiten;

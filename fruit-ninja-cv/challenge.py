@@ -24,6 +24,7 @@ import cv2
 import config
 from fruit import Fruit
 from game import Game
+from powerups import PowerFruit
 from motion import CUT_OK, CUT_TOO_SLOW, CUT_WRONG, DIRECTIONS, classify_stroke
 from utils import draw_text, point_segment_distance
 
@@ -105,7 +106,7 @@ class ChallengeGame(Game):
 
     def _new_fruit(self):
         fruit = super()._new_fruit()
-        if fruit.is_bomb or self.rng.random() >= config.CHALLENGE_DIRECTION_SHARE:
+        if isinstance(fruit, PowerFruit) or fruit.is_bomb or self.rng.random() >= config.CHALLENGE_DIRECTION_SHARE:
             return fruit
         directional = DirectionFruit(self.width, self.height, self._next_direction(),
                                      self.difficulty, self.rng)
@@ -155,11 +156,12 @@ class ChallengeGame(Game):
             verdict = classify_stroke(stroke, direction)
             if verdict.kind == CUT_OK:
                 fruit.slice(stroke.angle)
-                self.score += config.CHALLENGE_POINTS
+                points = config.CHALLENGE_POINTS * self.powerups.multiplier
+                self.score += points
                 self.directions_done += 1
                 sliced += 1
                 self.sounds.play("slice")
-                self.feedback_add("good", f"+{config.CHALLENGE_POINTS}", fruit.center)
+                self.feedback_add("good", f"+{points}", fruit.center)
                 logger.info("Cut ok: direction=%s speed=%.2f deviation=%.0f",
                             direction.name, verdict.speed, verdict.deviation)
             elif self.elapsed >= fruit.report_at:
