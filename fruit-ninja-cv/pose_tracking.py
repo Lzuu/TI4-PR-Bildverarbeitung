@@ -210,7 +210,11 @@ class PoseEstimator:
         bbox = player.box
         try:
             if self.detector is not None:
-                if self._roi is None:
+                # The crop from the previous result's hip/scale aids is a feedback loop:
+                # on upper-body pictures it crept upwards until the pose was lost (#123).
+                # The detector re-anchors it every POSE_DETECT_EVERY inferences.
+                every = config.POSE_DETECT_EVERY
+                if self._roi is None or (every and self._calls % every == 0):
                     detected = self.detector(frame, mask, player)
                     if detected is not None:
                         self._roi = detected

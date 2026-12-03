@@ -890,6 +890,19 @@ Kamera ─► main (Loop, States, Input)
   lief in 53 % der Frames mit 22 ms Median und ist der größte Einzelposten (eigenes Issue).
 - **Übersicht für KI-Agenten.** `CLAUDE.md` enthält neben den Regeln Befehle,
   Modul-/Testtabelle und Fallstricke; `AGENTS.md` verweist darauf.
+- **Pose-Ausschnitt per Detektor verankern (03.12.2026, #123, revidiert PERF-09).**
+  - *Befund:* Das Diagnose-Video lief offline durch die echte Pipeline (466 Inferenzen).
+    Der Ausschnitt jeder Inferenz kommt aus den Hilfspunkten 33/34 der vorigen.
+  - Bei Bildern, die nur den Oberkörper zeigen (Hüfte geschätzt), lief die Pose
+    schrittweise nach oben (Schultern 383 → 286 px in 0,6 s), bis eine Inferenz leer
+    war und alles zurücksprang. Live sah das aus, als werde der Anzug „nach oben
+    eingesaugt“.
+  - *Entscheidung:* Der Personendetektor verankert den Ausschnitt vor jeder Inferenz
+    (`POSE_DETECT_EVERY = 1`, `0` = bisher, nur nach Verlust).
+  - *Gemessen:* leere Inferenzen 58 → 0, Sprung der Schultern pro Inferenz im Median
+    8,4 → 2,7 px.
+  - *Preis:* Die Detektorzeit fällt bei jeder Inferenz an, laut PERF-09 rund 8 ms auf
+    dem Messrechner. Sie läuft im Inferenz-Thread, nicht in der Spielschleife.
 - **Pose-Gelenke mit One-Euro-Filter (03.12.2026, #100).**
   - *Problem:* Der Anzug sprang im Takt der Pose-Inferenz. Im asynchronen
     Standardpfad wurde jedes Netzergebnis roh übernommen, die frühere adaptive
