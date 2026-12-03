@@ -1,4 +1,6 @@
-"""Camera-independent acceptance tests for #34; real timestamps, not frame counts."""
+"""Camera-independent acceptance tests for #34; real timestamps, not frame counts.
+
+Power-ups exist only in the challenge mode (#126); the mechanics are tested there."""
 import math
 import random
 
@@ -6,6 +8,7 @@ import pytest
 
 from blade import Blade
 from game import Game
+from challenge import ChallengeGame
 from fruit import Fruit
 from powerups import PowerUps, PowerFruit, SLOW, DOUBLE, SHIELD
 from circle_gesture import CircleGesture
@@ -78,7 +81,7 @@ def at(x=400, y=250, bomb=False):
 
 
 def test_shield_consumes_once_and_does_not_protect_misses():
-    game = Game(960, 540)
+    game = ChallengeGame(960, 540)
     game.powerups.collect(SHIELD)
     game.powerups.activate()
     blade = Blade()
@@ -97,7 +100,7 @@ def test_shield_consumes_once_and_does_not_protect_misses():
 
 
 def test_slow_physics_double_scoring_and_clear_on_game_over():
-    game = Game(960, 540)
+    game = ChallengeGame(960, 540)
     fruit = at()
     game.fruits = [fruit]
     game.powerups.collect(SLOW)
@@ -116,7 +119,7 @@ def test_slow_physics_double_scoring_and_clear_on_game_over():
 
 
 def test_collectible_scores_no_points_and_blocks_additional_spawns(monkeypatch):
-    game = Game(960, 540, rng=random.Random(4))
+    game = ChallengeGame(960, 540, rng=random.Random(4))
     monkeypatch.setattr('config.POWERUP_SPAWN_SHARE', 1)
     fruit = game._new_fruit()
     assert isinstance(fruit, PowerFruit)
@@ -131,7 +134,7 @@ def test_collectible_scores_no_points_and_blocks_additional_spawns(monkeypatch):
 
 
 def test_gesture_only_works_after_collection_and_resets_on_source_change():
-    game = Game(960, 540)
+    game = ChallengeGame(960, 540)
     for p, t in circle():
         game.observe_pen(p, t, source=0)
     assert game.powerups.active is None
@@ -165,7 +168,7 @@ def test_cooldown_does_not_repeat_and_reset_clears_inventory_and_track():
     path = circle()
     assert any(detector.add(p, t) for p, t in path)
     assert not any(detector.add(p, t) for p, t in circle(start=1.5))
-    game = Game(960, 540)
+    game = ChallengeGame(960, 540)
     game.powerups.collect(DOUBLE)
     for p, t in path[:20]:
         game.observe_pen(p, t)
@@ -174,7 +177,7 @@ def test_cooldown_does_not_repeat_and_reset_clears_inventory_and_track():
 
 
 def test_expired_shield_cannot_save_a_bomb_hit():
-    game = Game(960, 540)
+    game = ChallengeGame(960, 540)
     game.observe_pen(None, 100)
     game.powerups.collect(SHIELD)
     game.powerups.activate()
@@ -187,7 +190,7 @@ def test_expired_shield_cannot_save_a_bomb_hit():
 
 
 def test_one_shield_cannot_stop_two_bombs_in_same_frame():
-    game = Game(960, 540)
+    game = ChallengeGame(960, 540)
     game.powerups.collect(SHIELD)
     game.powerups.activate()
     game.fruits = [at(bomb=True), at(bomb=True)]
@@ -223,7 +226,7 @@ def test_double_points_applies_to_direction_cuts_without_changing_challenge_time
 
 def test_missing_powerfruit_has_no_penalty_and_burst_never_contains_two(monkeypatch):
     monkeypatch.setattr('config.POWERUP_SPAWN_SHARE', 1)
-    game = Game(960, 540, rng=random.Random(3))
+    game = ChallengeGame(960, 540, rng=random.Random(3))
     game._handle_spawn(20)
     assert sum(isinstance(f, PowerFruit) for f in game.fruits) == 1
     f = PowerFruit(960, 540, SLOW)
@@ -241,7 +244,7 @@ def test_camera_loop_collects_then_activates_from_real_marker(monkeypatch, tmp_p
     points = [circle()[0][0]] + [p for p, _ in circle()]
     frames = [with_pen(green_frame(person=False), round(p[0]), round(p[1]) + 30) for p in points]
     camera = FakeCamera(frames)
-    game = Game(960, 540)
+    game = ChallengeGame(960, 540)
     game._next_spawn = 1000
     fruit = PowerFruit(960, 540, kind)
     fruit.x, fruit.y, fruit.vx, fruit.vy, fruit.gravity = 580, 270, 0, 0, 0
@@ -260,3 +263,30 @@ def test_camera_loop_collects_then_activates_from_real_marker(monkeypatch, tmp_p
     assert snapshots[0] == (kind, None)
     assert snapshots[-1] == (None, kind)
     assert game.score == 0 and not game.game_over
+
+
+# -- #126: power-ups belong to the challenge mode only ---------------------------------------
+def test_the_classic_game_never_throws_a_power_fruit(monkeypatch):
+    monkeypatch.setattr('config.POWERUP_SPAWN_SHARE', 1)
+    game = Game(960, 540, rng=random.Random(3))
+    game._handle_spawn(20)
+    assert game.fruits and not any(isinstance(f, PowerFruit) for f in game.fruits)
+    assert isinstance(ChallengeGame(960, 540, rng=random.Random(3))._new_fruit(), PowerFruit)
+
+
+def test_the_classic_game_ignores_the_circle_gesture():
+    game = Game(960, 540)
+    game.powerups.collect(SLOW)                   # even a filled slot cannot be activated
+    for p, t in circle():
+        game.observe_pen(p, t, source=0)
+    assert game.powerups.active is None
+
+
+def test_only_the_challenge_hud_shows_the_power_up_box():
+    import numpy as np
+    def box_pixels(game):
+        frame = np.zeros((540, 960, 3), np.uint8)
+        game.draw_hud(frame)
+        return int(frame[18:102, 960 - 290:960 - 12].any(axis=2).sum())
+    assert box_pixels(Game(960, 540)) == 0
+    assert box_pixels(ChallengeGame(960, 540)) > 0

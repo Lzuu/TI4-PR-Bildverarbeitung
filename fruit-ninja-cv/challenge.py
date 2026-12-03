@@ -68,6 +68,8 @@ class DirectionFruit(Fruit):
 
 
 class ChallengeGame(Game):
+    POWERUPS = True                        # power-ups belong to the challenge only (#126)
+
     def __init__(self, width, height, difficulty=None, sounds=None, rng=random, seconds=None):
         self.seconds = config.CHALLENGE_SECONDS if seconds is None else seconds
         self._motion = None

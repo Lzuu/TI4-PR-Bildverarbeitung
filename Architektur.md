@@ -890,6 +890,11 @@ Kamera ─► main (Loop, States, Input)
   lief in 53 % der Frames mit 22 ms Median und ist der größte Einzelposten (eigenes Issue).
 - **Übersicht für KI-Agenten.** `CLAUDE.md` enthält neben den Regeln Befehle,
   Modul-/Testtabelle und Fallstricke; `AGENTS.md` verweist darauf.
+- **Power-ups nur im Challenge-Modus (03.12.2026, #126).** Nach dem Live-Test hat das
+  Team entschieden, dass das klassische Spiel ohne Power-ups bleibt.
+  - Umsetzung: Klassen-Schalter `Game.POWERUPS = False`, `ChallengeGame.POWERUPS = True`.
+  - Der Schalter sperrt Spawn (`_new_fruit`), Kreisgeste (`observe_pen`) und HUD-Kasten.
+  - Die Power-up-Mechanik bleibt in `Game`, damit `ChallengeGame` sie ohne Kopie erbt.
 - **Pose-Ausschnitt per Detektor verankern (03.12.2026, #123, revidiert PERF-09).**
   - *Befund:* Das Diagnose-Video lief offline durch die echte Pipeline (466 Inferenzen).
     Der Ausschnitt jeder Inferenz kommt aus den Hilfspunkten 33/34 der vorigen.
