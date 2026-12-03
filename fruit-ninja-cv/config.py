@@ -30,7 +30,7 @@ SCALE = 1.0               # = HEIGHT / REF_HEIGHT, set at runtime
 # this aspect and crop the 16:9 webcam to it, so the window fills the screen
 # (no grey bar) without distorting the video.
 ASPECT = 16 / 10          # macOS only; Windows uses the screen's own aspect (CR-08)
-MAX_CANVAS_HEIGHT = 720   # Windows: cap the render height (1440x960 doubles the frame time)
+MAX_CANVAS_HEIGHT = 540   # Windows: cap the render height; the suit costs ~ the pixel count (#97, was 720)
 FULLSCREEN = True         # Open the window in fullscreen
 MIRROR = True             # Flip horizontally so moving right moves the hand right
 WINDOW_NAME = "Fruit Ninja CV"
