@@ -9,6 +9,8 @@ from difficulty import DEFAULT
 from sound import NullSound
 from utils import point_segment_distance, draw_text
 from heart import draw_heart
+from powerups import PowerUps, PowerFruit, KINDS, SLOW
+from circle_gesture import CircleGesture
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +33,9 @@ class Game:
         self.reset()
 
     def reset(self):
+        self.powerups = PowerUps()
+        self.gesture = CircleGesture(self.width)
+        self._pen_source = None
         self.fruits = []
         self.score = 0
         self.lives = self.difficulty.lives
@@ -56,7 +61,8 @@ class Game:
         if self.game_over:
             return
         real_dt = min(max(dt, 0.0), config.MAX_FRAME_DT)
-        game_dt = real_dt * self.time_scale
+        effect_scale = config.POWERUP_SLOW_SCALE if self.powerups.active == SLOW else 1.0
+        game_dt = real_dt * self.time_scale * effect_scale
 
         sliced = self._handle_slicing(blade)
         if self.game_over:                    # a bomb ended the run: nothing moves any more (#64)
@@ -70,7 +76,7 @@ class Game:
             if fruit.is_finished():
                 continue
             if fruit.is_missed(self.height):
-                if not fruit.is_bomb:
+                if not fruit.is_bomb and not isinstance(fruit, PowerFruit):
                     self.lives -= 1          # Missing a bomb is fine
                     logger.info("Missed %s -- lives left: %d",
                                 fruit.name, self.lives)
@@ -92,6 +98,26 @@ class Game:
         if self._combo_left > 0:
             self._finalize_combo()
         self.game_over = True
+        self.powerups.reset()
+        self.gesture.reset()
+
+    def observe_pen(self, point, now, source=None):
+        """Current camera measurement only; called even when tracking is lost.
+
+        Advance real-time effects before collision handling. Source changes discard
+        unfinished gestures. No simulated/held saber positions enter this path.
+        """
+        if self.game_over:
+            return
+        self.powerups.tick(now)
+        if source != self._pen_source:
+            self.gesture.reset()
+            self._pen_source = source
+        if self.powerups.slot is None:
+            self.gesture.reset()
+            return
+        if self.gesture.add(point, now):
+            self.powerups.activate()
 
     def _handle_spawn(self, dt):
         self._spawn_timer += dt
@@ -109,6 +135,10 @@ class Game:
 
     def _new_fruit(self):
         """One thrown object; the challenge mode adds direction fruits here."""
+        if (self.powerups.available
+                and not any(isinstance(f, PowerFruit) and not f.sliced for f in self.fruits)
+                and self.rng.random() < config.POWERUP_SPAWN_SHARE):
+            return PowerFruit(self.width, self.height, self.rng.choice(KINDS), self.difficulty, self.rng)
         return Fruit(self.width, self.height, self.difficulty, self.rng)
 
     def _handle_slicing(self, blade):
@@ -127,7 +157,15 @@ class Game:
                 continue
             if point_segment_distance(fruit.center, prev, cur) <= fruit.radius:
                 fruit.slice(cut_angle)
+                if isinstance(fruit, PowerFruit):
+                    if self.powerups.collect(fruit.powerup):
+                        self.gesture.reset()  # a pre-collection path cannot trigger it
+                        self.sounds.play("combo")
+                    continue
                 if fruit.is_bomb:
+                    if self.powerups.absorb_bomb():
+                        self.sounds.play("combo")
+                        continue
                     self.sounds.play("bomb")
                     logger.info("Sliced a BOMB -- game over at score %d",
                                 self.score)
@@ -136,7 +174,7 @@ class Game:
                         self._combo_left = config.COMBO_WINDOW_SECONDS
                     self._end_game()
                     break                    # no further scoring this frame
-                self.score += 1
+                self.score += self.powerups.multiplier
                 sliced += 1
                 self.sounds.play("slice")
         return sliced
@@ -201,6 +239,16 @@ class Game:
             draw_heart(frame, (hx + i * int(40 * s), int(78 * s)), hsize)
         draw_text(frame, self.difficulty.name, (int(16 * s), int(120 * s)),
                   scale=0.6, color=(200, 200, 200))
+        self.powerups.draw(frame)
+        if config.CIRCLE_DEBUG and self.gesture.samples:
+            import cv2
+            import numpy as np
+            pts = np.array([(int(p[0] * self.width), int(p[1] * self.width))
+                            for _, p in self.gesture.samples], np.int32)
+            cv2.polylines(frame, [pts], False, (255, 220, 80), max(1, int(2 * s)))
+            info = self.gesture.features
+            draw_text(frame, f"Kreis: r={info.get('radius', 0):.2f} Winkel={info.get('sweep', 0):.1f}",
+                      (int(16*s), frame.shape[0] - int(30*s)), scale=.5)
 
     def draw_combo(self, frame):
         if self.combo_banner_left > 0 and self.combo_text:

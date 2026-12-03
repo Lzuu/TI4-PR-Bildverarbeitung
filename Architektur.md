@@ -59,6 +59,26 @@ Kamera ─► main (Loop, States, Input)
 5. `Game.draw` + `Blade.draw` + HUD zeichnen ins Frame; `main` zeigt es an.
 
 ## Architekturentscheidungen (ADR-Kurzform)
+- **Power-ups durch Kreisgesten (#34).** `circle_gesture.py` analysiert ausschließlich
+  aktuelle kamerabasierte Stiftmessungen mit Aufnahmezeitstempeln. Ein begrenzter
+  Puffer, zeitabhängige Glättung (12 ms), Größen-/Zeitgrenzen, Kreisschluss,
+  Radiusstreuung und kohärenter Winkeldurchlauf verwerfen offene Bögen und Zittern.
+  Tracking-Lücken, Sprünge sowie Kamera-/Farbwechsel unterbrechen die Bahn; die
+  visuelle Haltefunktion des Laserschwerts liefert niemals Gestenpositionen.
+  `powerups.py` trennt Ein-Platz-Inventar, explizite monotone Echtzeit und lokale
+  Symbolgrafik von der Spiellogik. `Game.observe_pen` aktualisiert Effekte vor den
+  Kollisionen, auch bei fehlendem Stift; `Game.update` verlangsamt nur Simulation,
+  Würfe und Kombofenster. Die vorhandene maximale Physik-Schrittweite verlängert
+  keine Effektlaufzeit. Zeitlupe, Doppelpunkte und Einmal-Schild gelten auch für
+  Challenges, deren Countdown und Richtungs-/Tempoauswertung unverändert bleiben.
+  Doppelpunkte multiplizieren normale und Richtungsschnitte, nicht Komboboni.
+  Schild verhindert einmal das bisherige Bomben-Game-over, nicht verpasste Früchte.
+  Spezialfrüchte geben keine Punkte/Kombos und verursachen beim Verpassen keinen
+  Lebensverlust. Höchstens eine ungeschnittene Spezialfrucht ist unterwegs;
+  voller Vorrat/aktiver Effekt blockieren weitere Würfe. Neustart/Game-over räumen
+  alle Feature-Zustände ab. Keine neuen Modelle oder Abhängigkeiten. Synthetische
+  Auswertung und Vorschau: `fruit-ninja-cv/docs/powerups-34/`; menschliche Live-Tests
+  sind noch erforderlich, synthetische Quoten sind keine Webcam-Erkennungsquote.
 - **Integriertes, stabiles Laserschwert (#89).** Die Ursache des pinken Saums war
   die Kombination aus cyanfarbener Bildklinge und zusätzlichem Halo/Trail in
   Erkennungsfarbe. Waffe und Spur nutzen jetzt ein eigenes `SABER_COLOR`. Die
@@ -313,8 +333,8 @@ Kamera ─► main (Loop, States, Input)
     Personenmaske wählt den Spieler aus. Initialisierung wird pro fünf
     Landmark-Inferenzen erneuert; Pose-Inferenzen standardmäßig alle 0,10 s.
   - Landmark-Koordinaten werden über die inverse affine ROI-Transformation korrekt
-    ins aktuelle Kamerabild zurückgeführt. Adaptive Glättung bremst kleine
-    Messfehler; große Bewegungen werden weitgehend sofort übernommen. Zwischen
+    ins aktuelle Kamerabild zurückgeführt. Ein One-Euro-Filter (`smoothing.py`, #100)
+    bremst kleine Messfehler; große Bewegungen werden weitgehend sofort übernommen. Zwischen
     Inferenzen folgt pyramidal Lucas-Kanade-Flow den sichtbaren Gelenken.
     Ohne gültige Präsenz/Visibility keine Gliedmaße; außerhalb des Bilds liegende
     Gelenke werden verworfen. Nach höchstens 0,20 s ohne verifizierte Pose endet
@@ -371,7 +391,7 @@ Kamera ─► main (Loop, States, Input)
      Handgelenk zu den Fingerspitzen, passend zu `suit_assets/glove.png`); die Klinge
      läuft von der Stiftspitze dorthin. Kein langsames Einpendeln, keine
      4-Frame-Bestätigung und keine Neigungsgrenze: Die Pose ist schon geglättet
-     (`PoseTracker` mit LK-Flow), eine zweite Glättung würde nur verzögern – bei live
+     (`PoseTracker` mit LK-Flow und One-Euro-Filter, #100), eine zweite Glättung würde nur verzögern – bei live
      ~7,5 FPS brauchte das Einpendeln Sekunden. Es zählt der Handschuh, der dem Stift am
      nächsten ist (innerhalb `SABER_HAND_RADIUS`); die andere Hand übernimmt nur, wenn
      sie deutlich näher ist (`SABER_HAND_SWITCH` = 0,7). Handschuhdaten gelten nur für den
@@ -859,6 +879,56 @@ Kamera ─► main (Loop, States, Input)
   vermutete Mehrkosten von `face` und `composite` gegenüber #54 (kein Beleg gefunden).
 - **Übersicht für KI-Agenten.** `CLAUDE.md` enthält neben den Regeln Befehle,
   Modul-/Testtabelle und Fallstricke; `AGENTS.md` verweist darauf.
+- **Pose-Gelenke mit One-Euro-Filter (03.12.2026, #100).**
+  - *Problem:* Der Anzug sprang im Takt der Pose-Inferenz. Im asynchronen
+    Standardpfad wurde jedes Netzergebnis roh übernommen, die frühere adaptive
+    Glättung (`stabilize`) lief nur im synchronen Pfad. Dazwischen schob der
+    optische Fluss die Punkte weiter, mit dem nächsten Ergebnis sprangen sie zurück.
+  - *Entscheidung:* `PoseTracker` filtert die *ausgegebene* Pose in jedem Frame mit
+    einem One-Euro-Filter (Casiez et al., CHI 2012), in beiden Pfaden. Der Filter
+    gilt auch für die LK-Zwischenstände.
+  - `current` bleibt ungefiltert, damit der Fluss von den gemessenen Punkten weiterläuft.
+  - Zeitbasis sind Sekunden, nicht Frames.
+  - Das Tempo wird wie bei MediaPipe in Körpergrößen pro Sekunde gemessen, also
+    unabhängig vom Abstand zur Kamera.
+  - Ein Gelenk, das im letzten Frame ungültig war, startet ohne Vorgeschichte, damit
+    es nicht vom alten Ort hereingleitet. Ein Reset (Quelle, Körper verloren) leert
+    den Filter.
+  - *Werte:* `min_cutoff 0.3`, `beta 10`. MediaPipes Werte (`0.05`/`80`) sind für eine
+    Inferenz mit 30 Hz gedacht. Bei unserem 10-Hz-Sprung dämpften sie die Bewegung von
+    Frame zu Frame in der Simulation nur auf 0,8 bis 0,9. Unsere Werte erreichen
+    0,3 bis 0,5, bei einer Verzögerung von 1,6 % der Körpergröße.
+  - *Kosten:* 0,01 ms pro Frame.
+  - *Offen:* Die Live-Abnahme mit der Kamera fehlt.
+- **Gelenk-Sichtbarkeit mit Hysterese und Haltezeit (03.12.2026, #101).**
+  - *Problem:* Arme, Handschuhe und Hüften des Anzugs blinkten. `Pose.valid` prüfte
+    hart auf Konfidenz 0,5. Verlor der optische Fluss ein Gelenk, setzte `_flow` dessen
+    Konfidenz sofort auf 0, und das Glied fehlte bis zur nächsten Inferenz.
+  - *Entscheidung:* Die Konfidenz läuft durch einen Tiefpass mit Zeitkonstante
+    `POSE_VISIBILITY_TAU = 0.1` s. Die Idee stammt von MediaPipes
+    `VisibilitySmoothingCalculator`, hier zeitbasiert statt pro Frame.
+  - Hysterese: Ein Gelenk erscheint ab 0,5 und verschwindet erst unter 0,3. Das
+    Ergebnis trägt `PoseTracker` als `Pose.shown` ein, `valid()` nutzt es.
+  - Ein Gelenk, das LK verliert, bleibt an seiner letzten Stelle. Nach
+    `POSE_JOINT_HOLD = 0.15` s verschwindet es sofort, ein neues Netzergebnis frischt es auf.
+  - Ein dauerhaft unsicheres Gelenk wird weiter nicht gezeichnet: Es gibt keine
+    erfundenen Glieder.
+  - *Preis:* Ein neu auftauchendes Gelenk erscheint rund 0,07 s später.
+- **Anzuggröße, Taille und Armebene zeitlich stabil (03.12.2026, #102).**
+  - *Problem:* Der Anzug „atmete“ auch bei ruhigen Gelenken.
+    - Die Breite wird in jedem Frame aus Masken-Scanlines gemessen. Geglättet wurde
+      nur unter 15 % Änderung, und zwar pro Frame statt pro Zeit.
+    - Die Taille hatte keine Glättung.
+    - Ob ein Arm hinter dem Torso liegt, entschied eine einzige Schwelle auf dem
+      verrauschten z-Wert.
+  - *Entscheidung:* Größe und Taille folgen der Messung exponentiell mit
+    `SUIT_SIZE_TAU = 0.15` s, zeitbasiert und ohne Sonderfall für große Änderungen.
+    Eine echte Größenänderung (Schritt auf die Kamera zu) ist nach 0,5 s zu über 95 %
+    übernommen. Ein Maskenrand, der von Frame zu Frame flackert, wirkt nur noch zu
+    rund 11 %.
+  - Die Armebene hat eine Hysterese: Ein Arm geht über `0.12 × Breite` nach hinten und
+    kommt erst unter `0.04 × Breite` wieder nach vorn.
+  - Ein Quellwechsel verwirft alle drei Zustände.
 
 ## Abgleich mit der Aufgabenstellung (Stand 12.11.2026)
 Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.

@@ -346,3 +346,83 @@ def test_helmet_time_stays_flat_for_a_large_face():
         renderer._helmet(frame, raw, head, i * .03, person)
         times.append(time.perf_counter() - start)
     assert sorted(times)[len(times) // 2] < 0.015
+
+
+# -- #102: size, waist and arm layer do not jump from frame to frame -----------------------
+RAW = np.full((200, 160, 3), 80, np.uint8)
+
+
+def _body(left, right):
+    # widths stay between the shoulder distance (50 px) and its 1.65-fold upper limit
+    mask = np.zeros((200, 160), np.uint8)
+    mask[10:190, left:right] = 255
+    return mask
+
+
+def _torso_waist(r):
+    quad = next(p for p in r.last_parts if p['name'] == 'torso')['endpoints']
+    return float(np.linalg.norm(quad[3] - quad[2]))
+
+
+def test_a_flickering_mask_outline_changes_size_and_waist_only_damped():
+    narrow, wide = _body(54, 106), _body(45, 115)
+    measured = []
+    for mask in (narrow, wide):                       # what one frame alone would give
+        r = SuitRenderer()
+        r.render(RAW.copy(), RAW, mask, pose=sample_pose(), now=0)
+        measured.append((r._body_size, _torso_waist(r)))
+    assert measured[1][0] > measured[0][0] * 1.15     # a large change, not only a few %
+    r = SuitRenderer()
+    sizes, waists = [], []
+    for i in range(40):
+        r.render(RAW.copy(), RAW, (narrow, wide)[i % 2], pose=sample_pose(), now=i / 30)
+        sizes.append(r._body_size)
+        waists.append(_torso_waist(r))
+    size_step = np.abs(np.diff(sizes[20:])).max()
+    waist_step = np.abs(np.diff(waists[20:])).max()
+    assert size_step < 0.15 * (measured[1][0] - measured[0][0])
+    assert waist_step < 0.15 * (measured[1][1] - measured[0][1])
+
+
+def test_a_real_change_of_size_is_followed_within_half_a_second():
+    r = SuitRenderer()
+    for i in range(10):
+        r.render(RAW.copy(), RAW, _body(54, 106), pose=sample_pose(), now=i / 30)
+    fresh = SuitRenderer()
+    fresh.render(RAW.copy(), RAW, _body(45, 115), pose=sample_pose(), now=0)
+    for i in range(10, 25):
+        r.render(RAW.copy(), RAW, _body(45, 115), pose=sample_pose(), now=i / 30)
+    assert abs(r._body_size / fresh._body_size - 1) < 0.05
+
+
+def test_a_new_source_starts_with_the_measured_size():
+    r = SuitRenderer()
+    for i in range(10):
+        r.render(RAW.copy(), RAW, _body(54, 106), pose=sample_pose(), now=i / 30, source=0)
+    fresh = SuitRenderer()
+    fresh.render(RAW.copy(), RAW, _body(45, 115), pose=sample_pose(), now=0)
+    r.render(RAW.copy(), RAW, _body(45, 115), pose=sample_pose(), now=.4, source=1)
+    assert r._body_size == fresh._body_size
+
+
+def _forearm_behind(r):
+    names = [p['name'] for p in r.last_parts]
+    return names.index('forearm_l') < names.index('torso')
+
+
+def test_the_arm_layer_does_not_flip_when_depth_wavers_around_the_threshold():
+    r = SuitRenderer()
+    behind = []
+    for i in range(20):
+        pose = sample_pose()
+        width = r._body_size or 60.0
+        # first clearly behind, then wavering just below the old single threshold
+        z = .2 if i < 2 else (.11 if i % 2 else .13)
+        pose.points[[13, 15], 2] = z * width
+        r.render(RAW.copy(), RAW, _body(45, 115), pose=pose, now=i / 30)
+        behind.append(_forearm_behind(r))
+    assert all(behind), behind
+    pose = sample_pose()
+    pose.points[[13, 15], 2] = 0                      # clearly in front again
+    r.render(RAW.copy(), RAW, _body(45, 115), pose=pose, now=1)
+    assert not _forearm_behind(r)

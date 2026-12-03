@@ -98,7 +98,8 @@ def test_bombs_and_plain_fruits_are_mixed_in():
     fruits = [g._new_fruit() for _ in range(600)]
     bombs = [f for f in fruits if f.is_bomb]
     directional = [f for f in fruits if getattr(f, "direction", None)]
-    plain = [f for f in fruits if not f.is_bomb and not getattr(f, "direction", None)]
+    plain = [f for f in fruits if not f.is_bomb and not getattr(f, "direction", None)
+             and not getattr(f, "powerup", None)]
     assert bombs and plain and directional
     assert all(getattr(b, "direction", None) is None for b in bombs)
     share = len(directional) / (len(directional) + len(plain))
