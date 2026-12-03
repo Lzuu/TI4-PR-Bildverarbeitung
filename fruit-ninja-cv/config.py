@@ -78,7 +78,8 @@ INFERENCE_CV_THREADS = 4        # Process-wide cap, set before worker startup (#
 ASYNC_MAX_MASK_AGE = 0.30       # Capture-time budget includes native forward latency (grows with a slow frame rate, #88)
 POSE_CONFIDENCE = 0.5            # Whole-person pose confidence
 POSE_INTERVAL = 0.10             # Seconds between pose inferences; LK follows interim movement
-POSE_MAX_AGE = 0.20              # Maximum extrapolation after last verified pose (seconds)
+POSE_MAX_AGE = 0.40              # Maximum extrapolation after last verified pose (seconds); one empty
+                                 # inference must not drop the pose (live pose age up to 0.32 s, #116)
 POSE_FILTER_MIN_CUTOFF = 0.3     # One Euro filter on the joints (#100, smoothing.py): Hz at rest ...
 POSE_FILTER_BETA = 10.0          # ... plus this per body size/s of speed (MediaPipe: 0.05/80, made
                                  # for 30 Hz inference; ours is 10 Hz and jitters in steps)
