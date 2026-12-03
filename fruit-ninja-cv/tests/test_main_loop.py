@@ -495,7 +495,8 @@ def _play_through_menu(monkeypatch, tmp_path, mode, mirror=False, swipe=None, fr
         return False
 
     run_loop(monkeypatch, tmp_path, camera, frames, on_frame=on_frame, BG_MODE="off",
-             SABER_ENABLED=False, DWELL_SECONDS=0.001, MIRROR=mirror, CUT_MIN_SPEED=0.02)
+             SABER_ENABLED=False, DWELL_SECONDS=0.001, MIRROR=mirror, CUT_MIN_SPEED=0.02,
+             frame_interval=1 / 30)        # swipe speeds must not depend on the machine (#99)
     return games
 
 
