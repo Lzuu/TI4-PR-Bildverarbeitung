@@ -42,6 +42,50 @@ def glove_grips(parts, along=None):
     return grips
 
 
+_POSE_HANDS = {"l": (13, 15, 17, 19), "r": (14, 16, 18, 20)}   # elbow, wrist, pinky, index
+
+
+def pose_grips(pose, along=None):
+    """Palm centres from the body pose: {side: (x, y)} -- the grip without a glove (#133).
+
+    Like MediaPipe Holistic's hand box: the middle knuckle is ``(2*index + pinky)/3``,
+    the palm runs from the wrist towards it. The pose's hand points are coarse, so
+    wrist -> knuckle is clamped to a fraction of the forearm; without knuckles the
+    palm continues the forearm. A wrist optical flow lost (``pose.stale``) still sits
+    at its old place and gives no grip -- the tracker then carries the hilt briefly.
+    """
+    along = config.SABER_POSE_GRIP if along is None else along
+    grips = {}
+    if pose is None:
+        return grips
+    stale = getattr(pose, "stale", None)
+    for side, (e, w, p, i) in _POSE_HANDS.items():
+        if not pose.valid(w) or (stale is not None and stale[w]):
+            continue
+        wrist = pose.points[w, :2].astype(np.float64)
+        knuckles = [pose.points[j, :2].astype(np.float64) for j in (i, i, p) if pose.valid(j)]
+        palm = np.mean(knuckles, axis=0) - wrist if knuckles else None
+        forearm = None
+        if pose.valid(e):
+            forearm = wrist - pose.points[e, :2].astype(np.float64)
+            length = float(np.linalg.norm(forearm))
+            if length < 1:
+                forearm = None
+        if palm is not None and float(np.linalg.norm(palm)) >= 3:
+            if forearm is not None:
+                size = float(np.linalg.norm(palm))
+                wanted = min(max(size, config.SABER_PALM_MIN * length),
+                             config.SABER_PALM_MAX * length)
+                palm = palm / size * wanted
+        elif forearm is not None:
+            palm = forearm * config.SABER_PALM_FALLBACK
+        else:
+            continue
+        grip = wrist + along * palm
+        grips[side] = (float(grip[0]), float(grip[1]))
+    return grips
+
+
 _SKIN_KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
 
 
@@ -57,6 +101,20 @@ def skin_mask(frame):
     skin = cv2.inRange(cv2.cvtColor(small, cv2.COLOR_BGR2YCrCb), (0, 133, 77), (255, 173, 127))
     skin = cv2.morphologyEx(skin, cv2.MORPH_OPEN, _SKIN_KERNEL)
     return cv2.resize(cv2.dilate(skin, _SKIN_KERNEL), (w, h), interpolation=cv2.INTER_NEAREST)
+
+
+def hand_skin_patch(frame, saber, radius=None):
+    """Skin mask only around the hilt centre: ``(x0, y0, mask)`` for ``draw_saber``'s
+    ``occlusion`` -- real fingers over the hilt without a glove and without a
+    full-frame skin search (#133). None if the region lies outside the frame."""
+    radius = round(40 * config.SCALE) if radius is None else radius
+    cx, cy = (np.asarray(saber.hilt_top, float) + saber.hilt_bottom) / 2
+    h, w = frame.shape[:2]
+    x0, y0 = max(0, int(cx) - radius), max(0, int(cy) - radius)
+    x1, y1 = min(w, int(cx) + radius + 1), min(h, int(cy) + radius + 1)
+    if x1 - x0 < 4 or y1 - y0 < 4:
+        return None
+    return x0, y0, skin_mask(frame[y0:y1, x0:x1])
 
 
 def find_hand(skin, tip, radius, exclude=None, min_area=None, hand_size=None):
@@ -151,6 +209,7 @@ class SaberTracker:
         self._tip = self._saved = self._offset = self._grip_tip = None
         self._candidate = None
         self._angle_candidate = None
+        self._easing = False             # hilt glides to a new hand instead of snapping (#133)
         self.visibility = 0.
 
     @property
@@ -213,7 +272,15 @@ class SaberTracker:
         tip=np.asarray(tip,float);desired=np.asarray(grip,float)-tip
         if self._offset is not None and self._grip_time is not None and self._now-self._grip_time>.35:
             self._offset=None
-        if self._offset is not None:
+        if self._offset is None and self._saved is not None:
+            # New hand or back from the skin fallback: start where the hilt is drawn (#133)
+            self._offset=(np.asarray(self._saved.hilt_top,float)+self._saved.hilt_bottom)/2-tip
+            self._easing=True
+        if self._offset is not None and self._easing:
+            self._offset=self._offset+(desired-self._offset)*(1-math.exp(-self._dt/.055))
+            if np.linalg.norm(desired-self._offset)<=5*config.SCALE:
+                self._easing=False
+        elif self._offset is not None:
             difference=float(np.linalg.norm(desired-self._offset))
             translation=0. if self._grip_tip is None else float(np.linalg.norm(tip-self._grip_tip))
             if difference>70*config.SCALE+2*translation:
@@ -251,7 +318,7 @@ class SaberTracker:
         self._streak+=self._dt*config.REF_FPS
         if self._streak+1e-6>=self.confirm_frames:
             self._source,self._streak=source,0.
-            logger.info('Saber hilt %s','on the suit glove' if source=='glove' else 'on the skin hand')
+            logger.info('Saber hilt %s','on the tracked hand (glove or pose)' if source=='glove' else 'on the skin hand')
 
     def update(self, tip, skin, face=None, hands=None, now=None, source=None):
         now=(0. if self._last_time is None else self._last_time+1/config.REF_FPS) if now is None else float(now)

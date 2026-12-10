@@ -839,6 +839,26 @@ Kamera ─► main (Loop, States, Input)
   zwischen zwei Gesichtserkennungen hält (#59). Beim Umschalten wird der Renderer
   zurückgesetzt und der Schwert-Tracker bekommt eine neue Quelle, damit keine
   Passform oder Griffposition aus dem anderen Modus übrig bleibt.
+- **Schwertgriff an der Pose-Hand (#133).** Ohne gezeichneten Handschuh (Anzug aus, „nur
+  Helm“) kommt der Griff aus der BlazePose statt aus der Hautfarbe: `lightsaber.pose_grips`
+  nimmt wie MediaPipe Holistic den mittleren Knöchel `(2·Zeigefinger + kleiner Finger)/3`
+  und setzt den Griff `SABER_POSE_GRIP` (0,6) vom Handgelenk zum Knöchel, also in die
+  Handfläche (Griffpunkt wie die „grip pose“ in OpenXR/Unity XR Hands). Die Handpunkte der
+  Pose sind grob, deshalb wird Handgelenk → Knöchel auf `SABER_PALM_MIN`…`SABER_PALM_MAX`
+  der Unterarmlänge begrenzt; ohne Knöchel verlängert der Griff den Unterarm. Die
+  Hautfarbe bleibt Rückfall (Hintergrund aus, keine Pose, Hand außer Reichweite).
+  - **Kein Griff an veralteten Gelenken.** `Pose.stale` markiert Gelenke, die der optische
+    Fluss verloren hat und die bis `POSE_JOINT_HOLD` an der alten Stelle stehen. Ein solches
+    Handgelenk liefert keinen Griff; das Schwert wird dann bis `SABER_GRIP_HOLD` starr mit
+    der Spitze mitgeführt, statt sich hinter einem schnellen Schwung herzuziehen.
+  - **Übergang statt Sprung.** Wechselt die Quelle (andere Hand, Haut → Pose/Handschuh),
+    gleitet der Griff von der gezeichneten Position mit τ = 55 ms zur neuen, ohne die
+    5-px-Grenze und das Ausreißer-Gate des eingeschwungenen Zustands. Nur das allererste
+    Bild ohne vorherigen Griff setzt ihn direkt.
+  - **Finger über dem Griff** ohne Handschuh: Hautmaske nur im Fenster ±40 px·SCALE um die
+    Griffmitte (`hand_skin_patch`), keine Vollbild-Hautsuche.
+  - Verworfen: eigenes Handmodell, Vorhersage des Handgelenks (Überschwingen bei 15 fps),
+    zweiter One-Euro-Filter auf dem Griff (nur mehr Verzögerung).
 
 ## Qualitätssicherung
 - **Tests:** `fruit-ninja-cv/tests/` (pytest), laufen ohne Kamera/GUI.
