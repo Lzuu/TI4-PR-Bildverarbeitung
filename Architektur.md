@@ -59,6 +59,24 @@ Kamera ─► main (Loop, States, Input)
 5. `Game.draw` + `Blade.draw` + HUD zeichnen ins Frame; `main` zeigt es an.
 
 ## Architekturentscheidungen (ADR-Kurzform)
+- **Gemeinsames Teileprofil und Materialkalibrierung (#109).**
+  `suit_proportions.py` bündelt die relativen Breiten, Manschettenbeziehungen,
+  Hand-Längengrenzen und die bestehenden Überlappungs-/Ärmelprofile. Alle Maße
+  verwenden die gemeinsame zeitgefilterte Bekleidungsreferenz aus #108. Die
+  Materialbreite wird einmal beim Laden mit Alpha >32 gemessen; schwache
+  PNG-Randschatten zählen nicht zur Maßreferenz. Manschetten nutzen den Median
+  von drei Zeilen an ihrem Anker. Handschuhe erben die sichtbare distale Weite
+  des Unterarms, Stiefel die des Unterschenkels, statt unabhängiger Skalierungen.
+  Breite und Längsrichtung bleiben getrennt: kurze projizierte Knochen ändern
+  nicht die Körperreferenz; Handlänge ist körperbezogen begrenzt, ihre Richtung
+  folgt vorhandenen Fingerpunkten bzw. dem aktuellen Unterarm. Ohne gültigen
+  Hand-/Unterarmvektor wird kein Teil erfunden. Links/rechts verwenden dasselbe
+  Profil und vorhandene Spiegelungsanker. Original-PNGs, Helm, Rumpfpassform,
+  Trackingfilter und Ebenen bleiben erhalten. Die Standarddarstellung `fabric`
+  zeichnet weiterhin keine Gliedmaßensprites; Verbesserungen sind im `rig`-Modus
+  sichtbar. Neue Modellabhängigkeiten/Inferenz entfallen. Kontaktbögen, Audit
+  und Offline-Zeiten in `docs/suit-proportions-109/`; Gelenkverbindungen/Ebenen
+  bleiben #110/#111, die Prüfung mit echter Kamera steht noch aus.
 - **Gemeinsame Körperreferenz und Rumpfpassform (#108).** `body_fit.py` liefert
   ein testbares 2D-Maßmodell aus Schulter-/Hüftlandmarken und sechs Querschnitten
   der aktuellen Personenmaske. Die Schnitte stehen quer zur Rumpfachse, statt bei

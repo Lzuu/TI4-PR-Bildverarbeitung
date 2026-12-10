@@ -7,6 +7,7 @@ import config
 
 from suit_rig import alpha_over, segment_transform, SuitRenderer, load_assets
 from test_pose_tracking import sample_pose
+from suit_proportions import PROPORTIONS
 
 
 @pytest.fixture(autouse=True)
@@ -209,7 +210,8 @@ def test_common_fit_uses_torso_outline_and_is_bilateral():
     r.render(raw.copy(),raw,mask,pose=pose,now=0)
     parts={p['name']:p for p in r.last_parts}
     assert parts['forearm_l']['width']==parts['forearm_r']['width']
-    assert parts['glove_l']['width']>=parts['forearm_l']['width']
+    # Glove width now denotes the cuff, not the whole palm/transparent canvas.
+    assert parts['glove_l']['width']==pytest.approx(PROPORTIONS.widths(scale,r.meta)['glove'])
 
 
 def test_short_finger_projection_does_not_create_a_tiny_glove():
@@ -239,9 +241,10 @@ def test_short_projected_arm_keeps_wide_sleeve_and_joint_overlap():
     r.render(raw.copy(),raw,np.full((200,160),255,np.uint8),pose=pose,now=0)
     parts={p['name']:p for p in r.last_parts}
     arm=parts['upper_arm_l'];forearm=parts['forearm_l']
-    assert np.isclose(arm['width'],r._body_size*.56*.9)
-    assert np.isclose(forearm['width'],r._body_size*.54*.9)
-    assert np.isclose(parts['glove_l']['width'],r._body_size*.55*.9)
+    widths=PROPORTIONS.widths(r._body_size,r.meta)
+    assert np.isclose(arm['width'],widths['upper_arm'])
+    assert np.isclose(forearm['width'],widths['forearm'])
+    assert np.isclose(parts['glove_l']['width'],widths['glove'])
     assert np.linalg.norm(arm['fit_endpoints'][1]-pose.points[13,:2])>=arm['width']*.18
     assert np.linalg.norm(forearm['fit_endpoints'][0]-pose.points[13,:2])>=forearm['width']*.18
 
@@ -266,9 +269,10 @@ def test_sleeve_padding_is_not_cut_back_to_the_narrow_real_arm():
     from tools.preview_suit import scene
     raw,mask,pose,face,keep=scene('side')
     out=SuitRenderer().render(raw.copy(),raw,mask,pose,face,keep,now=0)
-    # Mid upper arm: outside the real arm and old 10px allowance, inside EVA sleeve.
-    assert mask[280,330]==0
-    assert np.linalg.norm(out[280,330].astype(float)-raw[280,330])>80
+    # Outside the real arm but inside the intentionally narrower #109 sleeve.
+    assert mask[271,330]==0
+    assert np.linalg.norm(out[271,330].astype(float)-raw[271,330])>80
+    assert np.array_equal(out[280,330],raw[280,330])
     assert np.array_equal(out[310,330],raw[310,330])
 
 

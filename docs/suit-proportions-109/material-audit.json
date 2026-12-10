@@ -1,0 +1,44 @@
+{
+  "upper_arm": {
+    "reference": "maximum",
+    "body_relative_width": 0.3,
+    "maximum_body_width": 0.3,
+    "proximal_body_width": 0.29172413793103447,
+    "distal_body_width": 0.2793103448275862
+  },
+  "forearm": {
+    "reference": "maximum",
+    "body_relative_width": 0.28,
+    "maximum_body_width": 0.28,
+    "proximal_body_width": 0.27476635514018694,
+    "distal_body_width": 0.2538317757009346
+  },
+  "glove": {
+    "reference": "proximal",
+    "body_relative_width": 0.2538317757009346,
+    "maximum_body_width": 0.3942084395355424,
+    "proximal_body_width": 0.2538317757009346,
+    "distal_body_width": 0.20383460775984147
+  },
+  "thigh": {
+    "reference": "maximum",
+    "body_relative_width": 0.36,
+    "maximum_body_width": 0.36,
+    "proximal_body_width": 0.27169811320754716,
+    "distal_body_width": 0.23547169811320753
+  },
+  "shin": {
+    "reference": "maximum",
+    "body_relative_width": 0.3,
+    "maximum_body_width": 0.3,
+    "proximal_body_width": 0.2951612903225806,
+    "distal_body_width": 0.23225806451612901
+  },
+  "boot": {
+    "reference": "proximal",
+    "body_relative_width": 0.23225806451612901,
+    "maximum_body_width": 0.28281764318630676,
+    "proximal_body_width": 0.232258064516129,
+    "distal_body_width": 0.2796576695194206
+  }
+}

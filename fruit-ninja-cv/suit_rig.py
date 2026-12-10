@@ -20,6 +20,7 @@ from pose_tracking import find_player
 from smoothing import OneEuroFilter
 from perf import StageAccumulator
 from body_fit import measure_body
+from suit_proportions import PARTS, PROPORTIONS, material_metrics
 
 logger = logging.getLogger(__name__)
 ASSET_DIR = Path(__file__).resolve().parent / "suit_assets"
@@ -100,19 +101,13 @@ def load_assets():
         factor = min(1.0, 384 / max(image.shape[:2]))
         if factor < 1:
             image = cv2.resize(image, None, fx=factor, fy=factor, interpolation=cv2.INTER_AREA)
-        if name in ("upper_arm", "forearm"):
-            profile = (0.94, 0.90) if name == "upper_arm" else (0.94, 0.86)
+        spec = PARTS.get(name)
+        if spec is not None and spec.sleeve_profile is not None:
+            profile = spec.sleeve_profile
             image = _fit_sleeve_artwork(image, meta[name]["anchors"], *profile)
         assets[name] = Sprite.prepare(image)
-        if "width" in meta[name]:
-            # Generated artwork need not obey the requested margin exactly.
-            # Fit actual opaque garment width, not transparent canvas padding.
-            fit_bounds = (
-                cv2.boundingRect((image[:, :, 3] > 32).astype(np.uint8))
-                if name in ("upper_arm", "forearm")
-                else assets[name].bounds
-            )
-            meta[name]["width"] = fit_bounds[2] / image.shape[1]
+        if spec is not None:
+            meta[name].update(material_metrics(image, meta[name]['anchors'], spec.reference))
         if name == "helmet":
             transparent = (image[:, :, 3] < 20).astype(np.uint8)
             _, labels = cv2.connectedComponents(transparent)
@@ -401,9 +396,9 @@ class SuitRenderer:
         # elbow pointing at the camera still needs a full-size padded joint.
         delta = endpoints[1] - endpoints[0]
         if asset in ("upper_arm", "forearm"):
-            extension = delta / np.linalg.norm(delta) * width * 0.22
+            extension = delta / np.linalg.norm(delta) * width * PROPORTIONS.sleeve_overlap
         else:
-            extension = delta * 0.10
+            extension = delta * PROPORTIONS.other_overlap
         fitted = np.array((endpoints[0] - extension, endpoints[1] + extension))
         part = self._part(asset, label, fitted, width)
         part["fit_endpoints"] = fitted
@@ -626,20 +621,21 @@ class SuitRenderer:
                     half = span / length * width / 2
                     quad[0], quad[1] = center - half, center + half
             if width >= 8 and config.SUIT_STYLE != "fabric":
+                part_widths = PROPORTIONS.widths(width, self.meta)
                 # Limb sprites only in the rig style; with fabric the body is the mask (#121).
                 for side, indices in [
                     ("l", (11, 13, 15, 19, 23, 25, 27, 31)),
                     ("r", (12, 14, 16, 20, 24, 26, 28, 32)),
                 ]:
                     sh, el, wr, fi, hip, knee, ankle, toe = indices
-                    for asset, a, b, factor, layer in [
-                        ("thigh", hip, knee, 0.53, 0),
-                        ("shin", knee, ankle, 0.48, 1),
-                        ("upper_arm", sh, el, 0.504, 8),
-                        ("forearm", el, wr, 0.486, 40),
+                    for asset, a, b, layer in [
+                        ("thigh", hip, knee, 0),
+                        ("shin", knee, ankle, 1),
+                        ("upper_arm", sh, el, 8),
+                        ("forearm", el, wr, 40),
                     ]:
                         part = self._limb(
-                            asset, asset + "_" + side, a, b, width * factor, pose, player, quad
+                            asset, asset + "_" + side, a, b, part_widths[asset], pose, player, quad
                         )
                         if part is not None:
                             # Far arms go behind the torso; near forearms cross in front.
@@ -653,37 +649,14 @@ class SuitRenderer:
                                 if behind:
                                     layer = 5
                             commands.append((layer, part))
-                    hand = pose.segment(wr, fi)
-                    if hand is None and pose.segment(el, wr) is not None:
-                        a, b = pose.segment(el, wr)
-                        direction = (b - a) / max(np.linalg.norm(b - a), 1)
-                        hand = np.array((b, b + direction * width * 0.27))
+                    hand = PROPORTIONS.hand_segment(pose, el, wr, fi, width)
                     if hand is not None:
-                        direction = hand[1] - hand[0]
-                        length = float(np.linalg.norm(direction))
-                        if length < width * 0.12 and pose.segment(el, wr) is not None:
-                            a, b = pose.segment(el, wr)
-                            direction = b - a
-                            length = float(np.linalg.norm(direction))
-                        direction = direction / max(length, 1)
-                        wrist = hand[0].copy()
-                        hand = np.array(
-                            (
-                                wrist - direction * width * 0.072,
-                                wrist
-                                + direction
-                                * max(
-                                    width * 0.36,
-                                    min(np.linalg.norm(hand[1] - wrist) * 0.9, width * 0.558),
-                                ),
-                            )
-                        )
-                        commands.append((45, self._part("glove", "glove_" + side, hand, width * 0.495)))
+                        commands.append((45, self._part("glove", "glove_" + side, hand, part_widths["glove"])))
                     foot = pose.segment(ankle, toe)
                     if foot is not None:
-                        if np.linalg.norm(foot[1] - foot[0]) < width * 0.17:
-                            foot[1] = foot[0] + (0, width * 0.25)
-                        commands.append((2, self._part("boot", "boot_" + side, foot, width * 0.50)))
+                        if np.linalg.norm(foot[1] - foot[0]) < width * PROPORTIONS.boot_direction_min:
+                            foot[1] = foot[0] + (0, width * PROPORTIONS.boot_min)
+                        commands.append((2, self._part("boot", "boot_" + side, foot, part_widths["boot"])))
             if quad is not None:
                 sprite = self.assets["torso"]
                 source_quad = np.asarray(self.meta["torso"]["quad"], np.float32) * (
