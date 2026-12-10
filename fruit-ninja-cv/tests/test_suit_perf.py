@@ -1,7 +1,7 @@
-"""PERF-10 (#57): faster suit renderer, same picture.
+"""Reviewed #108 fit snapshots and unchanged PERF-10 compositing oracles.
 
-The reference PNGs were rendered by the float32/full-frame renderer before the
-rewrite (commit 2d03a0d), cropped to the area the suit changes.
+The fit intentionally changes the old body proportions. References are updated
+only after visual review against 0d64e42 in docs/body-fit-108/comparison-rig.png.
 """
 from pathlib import Path
 import statistics
@@ -19,11 +19,11 @@ from tools.preview_suit import scene
 
 DATA = Path(__file__).resolve().parent / 'data'
 # crop origin (x, y) of each reference image in the 960x720 scene
-REFERENCE = {'side': (136, 93), 'cross': (314, 93)}
+REFERENCE = {'side': (129, 91), 'cross': (318, 91)}
 
 
 @pytest.mark.parametrize('kind', sorted(REFERENCE))
-def test_render_matches_the_picture_before_the_rewrite(kind, monkeypatch):
+def test_render_matches_the_reviewed_body_fit(kind, monkeypatch):
     monkeypatch.setattr(config, 'SUIT_STYLE', 'rig')         # references show the sprite rig (#121)
     expected = cv2.imread(str(DATA / f'suit_ref_{kind}.png'))
     raw, mask, pose, face, keep = scene(kind)
@@ -32,10 +32,7 @@ def test_render_matches_the_picture_before_the_rewrite(kind, monkeypatch):
     h, w = expected.shape[:2]
     crop = out[y:y+h, x:x+w].astype(int)
     diff = np.abs(crop - expected)
-    # The references were rendered on another machine (a Mac). OpenCV rounds a few
-    # pixels differently per platform: on Windows even the OLD renderer is 4 grey levels
-    # off in places, while old and new renderer agree within 3 on the same machine.
-    # Measured on Windows: 20 of 1.25 million pixels are 4 off, none more.
+    # Keep the existing small cross-platform tolerance for OpenCV rounding.
     assert diff.max() <= 4
     assert (diff > 3).mean() < 1e-4
     # outside the crop the old renderer left the camera picture unchanged
