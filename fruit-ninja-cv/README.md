@@ -9,6 +9,16 @@ Projekt im Modul **Bildverarbeitung** (TI, Semester 4 – HS Albstadt-Sigmaringe
 Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
 
 ## Features
+- **Begrenzte Gesichtssuche (#115):** Beim Anzug läuft YuNet standardmäßig jedes
+  dritte Kameraframe, auch wenn Augenpunkte kurz fehlen. Die Pose bewegt den Helm
+  dazwischen weiter; neue Kamera/Modussitzung/Bildgröße erzwingt eine frische Suche.
+  Die Spieleridentifikation auf dem Gesichtsscan bleibt unverändert. Taste `p`
+  zeigt `Face/frame` (amortisierte ms und Aufrufquote). Das Perf-Log enthält
+  `face_due_no_head`, `face_due_eyes_invalid`, `face_due_periodic`,
+  `face_eyes_invalid`, `face_head_missing`, `face_suit_skipped` und
+  `face_suit_shared` als Fensterzähler, nicht als einzelne Frame-Meldungen.
+  Reproduzierbarer Offline-Vergleich: `python tools/benchmark_face_detection.py`;
+  [Messwerte und ausstehende Live-Abnahme](docs/face-detection-115/README.md).
 - **Power-ups per Kreisgeste (#34):** Spezialfrucht mit Uhr, x2 oder Schild
   schneiden. Oben rechts zeigt ein Vorratsplatz die gespeicherte Fähigkeit.
   Anschließend mit dem farbigen Stift einen geschlossenen Kreis zeichnen
