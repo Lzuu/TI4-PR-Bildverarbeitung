@@ -1017,7 +1017,6 @@ Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.
 | 5 Kamerakoordinaten auf das Spielfeld übertragen | erfüllt | Kamerabild wird auf den Canvas zugeschnitten, skaliert und gespiegelt; Stiftpunkt in Canvas-Koordinaten |
 | 5 Schnittbahn trifft Frucht | erfüllt | Abstand Fruchtmitte zu Klingensegment (`utils.point_segment_distance`) |
 | 5 Punkte, optional Bomben und Leben | erfüllt | Punkte, Kombos, Bomben, 3 Leben, Bestenliste |
-| 6 Netzwerk: gegen einen zweiten Spieler | fehlt | Kein Netzwerkcode, Architektur offen |
 | Echtzeit: geringe Verzögerung | teilweise | Rechenzeit gemessen (#54); die Verzögerung Kamera → Bildschirm ist nicht gemessen |
 | Robustheit ohne aufwendige Kalibrierung | erfüllt | feste Farbbereiche, keine Kalibrierung; der Modus „Normal“ braucht ein Referenzbild (Taste `b`) |
 | Schnittspur anzeigen | erfüllt | `Blade.draw`, Lichtschwert |
@@ -1027,8 +1026,9 @@ Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.
 | Architekturentscheidungen in `Architektur.md` | erfüllt | diese Datei |
 | Logfiles zum Debuggen | erfüllt | `logging_config.py`, `logs/fruit-ninja.log` |
 
-Offen sind damit vor allem **Netzwerk (6)**, **Schnittgeste (4)** und **Glättung/
-Überbrückung im Tracking (3)**; dafür gibt es noch keine Issues. Außerhalb der
+Offen sind damit vor allem **Schnittgeste (4)** und **Glättung/Überbrückung im
+Tracking (3)**; dafür gibt es noch keine Issues. Die frühere Teilaufgabe 6
+(Netzwerk, gegen einen zweiten Spieler) wurde gestrichen (#128). Außerhalb der
 Aufgabenstellung: Ton läuft unter Windows (`winsound`) und macOS (`afplay`).
 
 ## Bewusste Nicht-Ziele
