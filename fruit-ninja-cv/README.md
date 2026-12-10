@@ -9,6 +9,15 @@ Projekt im Modul **Bildverarbeitung** (TI, Semester 4 – HS Albstadt-Sigmaringe
 Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
 
 ## Features
+- **Körpergerechte Rumpfpassform (#108):** Schultern, Rumpflänge und Hüftweite
+  stammen aus einem gemeinsamen 2D-Maßmodell. Mehrere Maskenquerschnitte folgen
+  der Körperneigung; Arme und Bildränder werden als mögliche Störung geprüft.
+  Einheitliche 8-%-Bekleidungszugabe statt unabhängiger Vergrößerung. Im Stoffmodus
+  werden ungestützte Hüftschätzungen ignoriert; kurze Hüftausfälle überbrückt ein
+  begrenzt gespeichertes Körperverhältnis. Der Helm bleibt unverändert.
+  Keine neue Installation: wie bisher `python main.py`. Reproduzierbare
+  Vorher-/Nachher-Bilder für beide Modi und Grenzen stehen in
+  [docs/body-fit-108](../docs/body-fit-108/README.md).
 - **Begrenzte Gesichtssuche (#115):** Beim Anzug läuft YuNet standardmäßig jedes
   dritte Kameraframe, auch wenn Augenpunkte kurz fehlen. Die Pose bewegt den Helm
   dazwischen weiter; neue Kamera/Modussitzung/Bildgröße erzwingt eine frische Suche.

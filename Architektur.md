@@ -59,6 +59,26 @@ Kamera ─► main (Loop, States, Input)
 5. `Game.draw` + `Blade.draw` + HUD zeichnen ins Frame; `main` zeigt es an.
 
 ## Architekturentscheidungen (ADR-Kurzform)
+- **Gemeinsame Körperreferenz und Rumpfpassform (#108).** `body_fit.py` liefert
+  ein testbares 2D-Maßmodell aus Schulter-/Hüftlandmarken und sechs Querschnitten
+  der aktuellen Personenmaske. Die Schnitte stehen quer zur Rumpfachse, statt bei
+  Neigung horizontale Zeilen mit wechselnder Breite zu vergleichen. Nur die
+  zentrale zusammenhängende Region zählt; Bildrand, gesättigte Suchbereiche,
+  extreme Verhältnisse und armnahe Konturen verwerfen Messungen. Brust-/Hüftweite
+  nutzen dieselbe 8-%-Bekleidungszugabe. `quality` unterscheidet maskengestützte,
+  posebasierte und geschätzte Geometrie; keine physische Umfangs-/Tiefenmessung.
+  Stoffmodus (#121) nutzt Hüften nur mit plausibler Silhouettenstütze, damit
+  geschätzte oder abgeschnittene Hüften den Rumpf nicht ziehen. Bei fehlenden
+  Hüften gilt eine begrenzte Schulterreferenz (1,35 Spannweiten); ein zuvor
+  zuverlässiges Längenverhältnis überbrückt höchstens 0,3 s und skaliert dabei
+  mit dem aktuellen Körpermaß. Größe/Taille behalten die Zeitfilter aus #102,
+  Rumpflänge wird mit derselben Zeitkonstante überführt. Quellwechsel, fehlende
+  Person und fehlende Messgeometrie verwerfen die zugehörigen Zustände.
+  Beide Anzugmodi verwenden das Modell, der Stoffmodus bleibt Standard. Helm,
+  Gesichtserhalt, Stift und Spielregeln bleiben unverändert; relative Assetmaße,
+  Gelenkübergänge und Ebenen bleiben #109–111. Vergleiche, aktualisierte visuell
+  geprüfte Bildreferenzen und Messwerte: `docs/body-fit-108/`. Keine neue
+  Abhängigkeit; echte Webcam-Abnahme der Passform steht noch aus.
 - **Gesichtserkennung begrenzen und sichtbar messen (#115).** Die bisherige
   PERF-12-Abkürzung erkannte bei fehlenden Augenpunkten oder fehlendem Kopf in
   jedem Frame statt jedem dritten. Der Anzug taktet YuNet nun unabhängig von
