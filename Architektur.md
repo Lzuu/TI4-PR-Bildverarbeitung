@@ -934,6 +934,14 @@ Kamera ─► main (Loop, States, Input)
   Grenze: Eine weiße Kugel vor einer gleich hellen weißen Wand ist farblich nicht zu
   trennen.
 
+- **Power-ups wirken sofort (#141, ersetzt die Kreisgeste aus #34).** Eine zerschnittene
+  Spezialfrucht startet ihre Wirkung im selben Frame.
+  - Entfallen: Vorratsplatz, `circle_gesture.py`, die `CIRCLE_*`-Werte und
+    `Game.observe_pen`. Neu: `Game.tick_powerups(now)` schreibt nur die Echtzeit fort.
+  - Eine Wirkung zur Zeit: Solange sie läuft, wird keine Spezialfrucht geworfen.
+  - Die in Teilaufgabe 4 geforderte Geste ist der Wisch (#135); die Kreisgeste war
+    nur für die Power-ups da.
+
 ## Qualitätssicherung
 - **Tests:** `fruit-ninja-cv/tests/` (pytest), laufen ohne Kamera/GUI.
 - **Logging:** `logs/fruit-ninja.log` (rotierend), Konsole zeigt nur Warnungen/Fehler.
