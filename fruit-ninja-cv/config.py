@@ -140,6 +140,12 @@ SABER_POSE_GRIP = 0.6           # Without a glove (#133): palm centre from the p
 SABER_PALM_MIN = 0.25            # Wrist -> knuckle is clamped to this ...
 SABER_PALM_MAX = 0.55            # ... and this fraction of the forearm (pose hand points are coarse)
 SABER_PALM_FALLBACK = 0.4        # No knuckle: the palm continues the forearm by this fraction
+SABER_BAND_LOWER = (100, 120, 60)   # Blue band on the pen (#133): blade ends, hilt begins (HSV)
+SABER_BAND_UPPER = (130, 255, 255)
+SABER_BAND_RADIUS = 260          # Band is searched within this distance of the pen tip (px at REF_HEIGHT)
+SABER_BAND_MIN_AREA = 20         # Band blob area in px at REF_HEIGHT (scaled squared) ...
+SABER_BAND_MAX_AREA = 1500       # ... a blue pullover is far larger and is ignored
+SABER_HILT_MAX = 160             # Hilt measured through the hand is at most this long (px at REF_HEIGHT)
 SABER_HAND_SWITCH = 0.7          # The other glove takes the saber only when closer than this x the current one
 
 # ---------------------------------------------------------------------------

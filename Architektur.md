@@ -912,6 +912,16 @@ Kamera ─► main (Loop, States, Input)
     Griffmitte (`hand_skin_patch`), keine Vollbild-Hautsuche.
   - Verworfen: eigenes Handmodell, Vorhersage des Handgelenks (Überschwingen bei 15 fps),
     zweiter One-Euro-Filter auf dem Griff (nur mehr Verzögerung).
+  - **Blaues Band am Stift.** Am oberen Rand der Hand ist ein blaues Band um den Stift
+    gewickelt. `find_band` sucht den nächsten blauen Fleck in Bandgröße
+    (`SABER_BAND_MIN_AREA`…`SABER_BAND_MAX_AREA`) im Umkreis `SABER_BAND_RADIUS` der Spitze;
+    eine große blaue Fläche (Pullover) ist zu groß und zählt nicht. Ist das Band da, endet
+    die Klinge dort und der Griff beginnt dort, die Achse ist Spitze → Band (gemessen, nicht
+    geschätzt). Die Grifflänge misst `hand_length` entlang dieser Achse auf einer lokalen
+    Hautmaske bis zum Ende der Faust (kurze Lücken zwischen Fingern überbrückt, höchstens
+    `SABER_HILT_MAX`), geglättet mit τ = 150 ms; so steckt der Griff ganz in der Hand. Die
+    gemessene Länge bleibt, wenn das Band kurz verdeckt ist und Handschuh, Pose oder Haut
+    übernehmen. Das Band ist nur Darstellung; geschnitten wird weiter allein mit der Spitze.
 
 - **Stiftfarbe Weiß als Kugel (#139).** Neue Farbe `WEISS` (HSV: Sättigung ≤ 45,
   Helligkeit ≥ 200) mit `shape="ball"`. Weiß kommt im Raum großflächig vor (Wand, Lampe,

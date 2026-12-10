@@ -1260,8 +1260,10 @@ class GameLoop:
                 return cached_skin[0]
             source=(self.cap.index,self.mode_session,self.bg_mode,f.frame.shape,self.pen_color.name,
                     self.suit_on)
+            band,hilt=lightsaber.measure_band(f.clean,f.point)     # blue band on the pen (#133)
             weapon=self.saber.update(f.point,skin if f.point is not None else None,f.face_box,
-                                     hands=f.saber_hands,now=f.now,source=source)
+                                     hands=f.saber_hands,now=f.now,source=source,
+                                     band=band,hilt=hilt)
             occlusion=None
             if f.saber_hands and weapon is not None:
                 occlusion=lightsaber.glove_occlusion(
@@ -1269,7 +1271,7 @@ class GameLoop:
                     self.suit_renderer.assets.get('glove'),f.frame.shape,weapon)
             if occlusion is None and cached_skin:
                 occlusion=(0,0,cached_skin[0])
-            elif occlusion is None and f.pose_hands and weapon is not None:
+            elif occlusion is None and (f.pose_hands or band is not None) and weapon is not None:
                 occlusion=lightsaber.hand_skin_patch(f.clean,weapon)   # pose hand (#133)
             lightsaber.draw_saber(f.frame,weapon,config.SABER_COLOR,
                                   occlusion=occlusion,opacity=self.saber.visibility)

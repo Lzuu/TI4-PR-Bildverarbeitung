@@ -907,3 +907,16 @@ def test_helmet_only_puts_the_hilt_on_the_pose_hand(monkeypatch, tmp_path):
         assert np.hypot(*(centre - grip)) <= 1.5          # from the first frame on
     full = (m.config.HEIGHT, m.config.WIDTH)
     assert skins and full not in skins                    # only local patches for the fingers
+
+
+def test_blue_band_on_the_pen_sets_where_the_hilt_begins(monkeypatch, tmp_path):
+    sabers, _skins = _record_saber(monkeypatch)
+    frame = np.full((m.config.HEIGHT, m.config.WIDTH, 3), (40, 40, 40), np.uint8)
+    frame = with_pen(frame, 300, y=300)                   # pink pen, tip at the top (y~270)
+    cv2.rectangle(frame, (292, 345), (308, 354), (200, 60, 20), -1)       # blue band at y~350
+    cv2.rectangle(frame, (270, 355), (330, 430), (120, 160, 210), -1)     # fist below it
+    run_loop(monkeypatch, tmp_path, FakeCamera([frame]), 3, BG_MODE="off")
+    drawn = [s for s in sabers if s is not None]
+    assert drawn
+    assert all(abs(s.hilt_top[0] - 300) <= 2 and abs(s.hilt_top[1] - 350) <= 3 for s in drawn)
+    assert all(s.hilt_bottom[1] >= 425 for s in drawn)    # hilt covers the whole fist
