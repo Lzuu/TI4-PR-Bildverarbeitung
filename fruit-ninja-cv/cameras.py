@@ -272,3 +272,13 @@ def load_background_mode(path=config.SETTINGS_FILE):
 
 def save_background_mode(path, mode):
     _update_setting(path, "background_mode", mode)
+
+
+def load_suit_on(path=config.SETTINGS_FILE):
+    """Suit on (True) or helmet only (False); None if never saved (#131)."""
+    value = _load_settings(path).get("suit_on")
+    return value if isinstance(value, bool) else None
+
+
+def save_suit_on(path, on):
+    _update_setting(path, "suit_on", bool(on))

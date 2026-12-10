@@ -518,3 +518,28 @@ def test_fabric_output_ignores_lost_or_jumping_arm_joints(monkeypatch):
     a = SuitRenderer().render(raw.copy(), raw, mask, pose=steady, now=0)
     b = SuitRenderer().render(raw.copy(), raw, mask, pose=broken, now=0)
     assert np.array_equal(a, b)
+
+
+# -- #131: suit switched off -- only the helmet, the real clothes stay visible ---------
+def test_helmet_only_keeps_body_and_hands_and_draws_only_the_helmet():
+    raw=np.full((240,320,3),(75,130,190),np.uint8)
+    frame=raw.copy()
+    mask=np.full(raw.shape[:2],255,np.uint8)
+    face=(130,30,60,80)
+    r=SuitRenderer()
+    out=r.render(frame.copy(),raw,mask,pose=sample_pose(),face=face,now=0,helmet_only=True)
+    assert r.last_parts==[]                              # no torso, sleeves or gloves
+    assert np.array_equal(out[160:,:],frame[160:,:])     # body below the helmet untouched
+    assert not np.array_equal(out[:160],frame[:160])     # the helmet is drawn
+    full=SuitRenderer().render(frame.copy(),raw,mask,pose=sample_pose(),face=face,now=0)
+    assert not np.array_equal(full[160:,:],frame[160:,:])  # with the suit the body changes
+
+
+def test_helmet_only_restores_the_pen():
+    raw=np.full((200,160,3),90,np.uint8)
+    keep=np.zeros((200,160),np.uint8);keep[80:100,75:85]=255
+    raw[keep>0]=(180,0,255)
+    mask=np.full((200,160),255,np.uint8);mask[keep>0]=0
+    out=SuitRenderer().render(np.zeros_like(raw),raw,mask,pose=sample_pose(),keep=keep,
+                              face=(60,15,40,45),now=0,helmet_only=True)
+    assert np.array_equal(out[keep>0],raw[keep>0])

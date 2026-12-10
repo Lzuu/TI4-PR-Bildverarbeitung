@@ -535,15 +535,17 @@ class SuitRenderer:
 
     def render(
         self, frame, original, mask, pose=None, face=None, keep=None, now=None, source=None,
-        player=None, stats=None,
+        player=None, stats=None, helmet_only=False,
     ):
+        """``helmet_only``: suit switched off (#131) -- only the helmet is drawn, the
+        player's own clothes and hands stay as they are in ``frame``."""
         with StageAccumulator(stats) as timings:
             return self._render(frame, original, mask, pose, face, keep, now, source,
-                                player, timings)
+                                player, timings, helmet_only)
 
     def _render(
         self, frame, original, mask, pose=None, face=None, keep=None, now=None, source=None,
-        player=None, timings=None,
+        player=None, timings=None, helmet_only=False,
     ):
         """``player`` is the frame's find_player(mask) result, if the caller has it."""
         now = time.monotonic() if now is None else now
@@ -567,6 +569,14 @@ class SuitRenderer:
             # or leave a guessed helmet/limb at the old position.
             with timings.stage("suit_restore"):
                 cv2.copyTo(original, player, frame)
+                if keep is not None:
+                    cv2.copyTo(original, keep, frame)
+            return frame
+        if helmet_only:
+            if head is not None:
+                with timings.stage("suit_helmet"):
+                    self._helmet(frame, original, head, now, player)
+            with timings.stage("suit_restore"):
                 if keep is not None:
                     cv2.copyTo(original, keep, frame)
             return frame

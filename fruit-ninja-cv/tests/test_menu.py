@@ -46,6 +46,23 @@ def test_click_outside_background_button_keeps_mode():
     assert m.handle_background_click((-50, -50), background.MODE_NORMAL, w, h) == background.MODE_NORMAL
 
 
+def test_suit_button_sits_directly_above_the_background_button():
+    w, h = config.WIDTH, config.HEIGHT
+    sx, sy, sw, sh = m.suit_button(w, h)
+    bx, by, bw, bh = m.background_button(w, h)
+    assert sx == bx and sy + sh <= by                    # same column, above
+    for other in (m.background_button(w, h), m.settings_button(w, h), m.camera_button(w, h)):
+        assert not _overlap(m.suit_button(w, h), other)
+
+
+def test_click_on_suit_button_toggles_only_inside_it():
+    w, h = config.WIDTH, config.HEIGHT
+    x, y, bw, bh = m.suit_button(w, h)
+    assert m.handle_suit_click((x + 5, y + 5), True, w, h) is False
+    assert m.handle_suit_click((x + 5, y + 5), False, w, h) is True
+    assert m.handle_suit_click((-50, -50), True, w, h) is True
+
+
 # -- CR-04 (#41): green pen and greenscreen are an incompatible choice -------
 import background
 from colors import GELB, GRUEN, PINK

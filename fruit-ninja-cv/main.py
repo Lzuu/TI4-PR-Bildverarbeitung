@@ -192,6 +192,18 @@ def background_button(w, h):
     return (_s(20), h - _s(70) - _s(58), _s(260), _s(48))
 
 
+def suit_button(w, h):
+    """Bottom-left button stacked above 'Hintergrund'; switches the suit on/off (#131)."""
+    return (_s(20), h - _s(70) - 2 * _s(58), _s(260), _s(48))
+
+
+def handle_suit_click(click, suit_on, w, h):
+    """Mouse click on the suit button toggles the suit; else returns it unchanged."""
+    if _in_rect(click, suit_button(w, h)):
+        return not suit_on
+    return suit_on
+
+
 def pen_allowed(pen, bg_mode):
     """A green pen cannot be told apart from a green screen (#41, CR-04)."""
     return not (bg_mode == background.MODE_GREENSCREEN and pen is GRUEN)
@@ -405,6 +417,14 @@ def _draw_background_button(frame, rect, mode):
     cv2.rectangle(frame, (x, y), (x + bw, y + bh), (55, 55, 55), -1, cv2.LINE_AA)
     cv2.rectangle(frame, (x, y), (x + bw, y + bh), (200, 200, 200), 1, cv2.LINE_AA)
     draw_text(frame, f"Hintergrund: {background.MODE_LABELS.get(mode, mode)}",
+              (x + _s(16), y + bh // 2 + _s(7)), scale=0.6)
+
+
+def _draw_suit_button(frame, rect, suit_on):
+    x, y, bw, bh = rect
+    cv2.rectangle(frame, (x, y), (x + bw, y + bh), (55, 55, 55), -1, cv2.LINE_AA)
+    cv2.rectangle(frame, (x, y), (x + bw, y + bh), (200, 200, 200), 1, cv2.LINE_AA)
+    draw_text(frame, "Anzug: An" if suit_on else "Anzug: nur Helm",
               (x + _s(16), y + bh // 2 + _s(7)), scale=0.6)
 
 
@@ -684,6 +704,9 @@ class GameLoop:
         if self.bg_mode not in background.MODES:
             self.bg_mode = config.BG_MODE
         logger.info("Background mode: %s", self.bg_mode)
+        saved_suit = cameras.load_suit_on(config.SETTINGS_FILE)
+        self.suit_on = True if saved_suit is None else saved_suit   # False: helmet only (#131)
+        logger.info("Suit: %s", "on" if self.suit_on else "helmet only")
         # YOLO loads on first use. In async mode the worker owns both loading and
         # inference; until a fresh result is ready the camera view stays usable.
         self.yolo = ((AsyncSegmenter(worker) if worker else yolo_seg.LazySegmenter())
@@ -863,7 +886,7 @@ class GameLoop:
             f.frame = suit.dress(f.frame, mask, f.face_box, f.pen_mask, now_s,
                                  original=f.clean, pose=body_pose,
                                  renderer=self.suit_renderer, source=source, player=body,
-                                 stats=self.stats)
+                                 stats=self.stats, helmet_only=not self.suit_on)
         if f.face_box is None and self.suit_renderer.head is not None:
             f.face_box = self.suit_renderer.head[0]   # keeps the face out of the hand search
         # the saber hilt attaches to these gloves (pose socket, no extra inference)
@@ -924,6 +947,8 @@ class GameLoop:
                       scale=0.6, color=(80, 80, 255), center=True)
         if not self.settings_open and not self.camera_open:
             _draw_background_button(f.frame, background_button(w, h), self.bg_mode)
+            if config.SUIT_ENABLED:
+                _draw_suit_button(f.frame, suit_button(w, h), self.suit_on)
         if show_camera_button(available):
             _draw_camera_button(f.frame, cbtn, self.cap.index, self.camera_open)
         if self.camera_open:
@@ -948,6 +973,12 @@ class GameLoop:
                 self.settings_open = False
                 self.dwell.reset()
                 self.click = None
+        if self.click is not None and config.SUIT_ENABLED and not self.settings_open:
+            suit_on = handle_suit_click(self.click, self.suit_on, w, h)
+            if suit_on != self.suit_on:           # click toggled the suit
+                self._set_suit(suit_on)
+                self.dwell.reset()
+                self.click = None
         if self.click is not None:
             if _in_rect(self.click, sbtn):
                 self.settings_open = not self.settings_open
@@ -970,6 +1001,13 @@ class GameLoop:
             self.hint_text, self.hint_until = PEN_HINT, time.time() + 3.0
         cameras.save_background_mode(config.SETTINGS_FILE, self.bg_mode)
         logger.info("Background mode set to %s (mouse)", self.bg_mode)
+
+    def _set_suit(self, suit_on):
+        self.suit_on = suit_on
+        if self.suit_renderer is not None:
+            self.suit_renderer.reset()            # no fit or gloves from the other style
+        cameras.save_suit_on(config.SETTINGS_FILE, self.suit_on)
+        logger.info("Suit set to %s (mouse)", "on" if self.suit_on else "helmet only")
 
     def _pick_swatch(self, swatches):
         for i, sw_t in enumerate(swatches):
@@ -1193,7 +1231,8 @@ class GameLoop:
             def skin():
                 if not cached_skin:cached_skin.append(lightsaber.skin_mask(f.clean))
                 return cached_skin[0]
-            source=(self.cap.index,self.mode_session,self.bg_mode,f.frame.shape,self.pen_color.name)
+            source=(self.cap.index,self.mode_session,self.bg_mode,f.frame.shape,self.pen_color.name,
+                    self.suit_on)
             weapon=self.saber.update(f.point,skin if f.point is not None else None,f.face_box,
                                      hands=f.saber_hands,now=f.now,source=source)
             occlusion=None
