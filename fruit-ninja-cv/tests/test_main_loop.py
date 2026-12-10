@@ -824,3 +824,30 @@ def test_saved_suit_setting_is_used_at_start(monkeypatch, tmp_path):
     run_loop(monkeypatch, tmp_path, FakeCamera([green_frame()]), 3,
              BG_MODE="greenscreen", SUIT_ENABLED=True)
     assert calls and all(calls)
+
+
+# -- Teilaufgabe 4 (#135): in the real loop only a swipe cuts --------------------------
+def _parked_plain_fruit(x, y):
+    from fruit import Fruit
+    f = Fruit(_config.WIDTH, _config.HEIGHT)
+    f.is_bomb = False
+    f.x, f.y, f.radius = float(x), float(y), 45
+    f.vx = f.vy = f.gravity = 0.0
+    return f
+
+
+def test_camera_swipe_cuts_a_fruit_in_the_classic_game(monkeypatch, tmp_path):
+    w, h = _config.WIDTH, _config.HEIGHT
+    fruit = _parked_plain_fruit(w / 2, h * 0.7)
+    _play_through_menu(monkeypatch, tmp_path, m.MODE_CLASSIC, fruit=fruit,
+                       swipe=_swipe_screen(w * 0.2, w * 0.8, h * 0.7))
+    assert fruit.sliced
+
+
+def test_a_pen_resting_on_a_fruit_does_not_cut_it_in_the_classic_game(monkeypatch, tmp_path):
+    w, h = _config.WIDTH, _config.HEIGHT
+    fruit = _parked_plain_fruit(w / 2, h * 0.7)
+    games = _play_through_menu(monkeypatch, tmp_path, m.MODE_CLASSIC, fruit=fruit,
+                               swipe=[(w / 2, h * 0.7)] * 12)
+    assert games and not fruit.sliced
+

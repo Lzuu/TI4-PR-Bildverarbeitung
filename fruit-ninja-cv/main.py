@@ -447,6 +447,9 @@ def draw_camera_panel(frame, tiles, indices, current, previews):
                   color=color, center=True)
 
 
+SWIPE_HINT = "Fruechte mit einem schnellen Wisch zerschneiden"
+
+
 def draw_difficulty_screen(frame, d_targets, q_target, active, progress, point,
                            color):
     _dim(frame)
@@ -459,6 +462,7 @@ def draw_difficulty_screen(frame, d_targets, q_target, active, progress, point,
         _draw_circle_option(frame, t, color, LEVELS[i].name, active == i, progress)
     _draw_circle_option(frame, q_target, (200, 200, 200), "Quit",
                         active == len(d_targets), progress)
+    draw_text(frame, SWIPE_HINT, (w // 2, int(h * 0.70)), scale=0.65, center=True)
     _draw_pen_marker(frame, point)
 
 

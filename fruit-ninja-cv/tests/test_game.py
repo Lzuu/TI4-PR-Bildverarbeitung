@@ -6,6 +6,7 @@ import config
 from game import Game
 from fruit import Fruit
 from blade import Blade
+from swipes import feed, swipe
 
 W, H = config.WIDTH, config.HEIGHT
 
@@ -21,8 +22,7 @@ def _fruit_at(x, y, r=45, bomb=False):
 def test_marker_far_from_fruit_does_not_slice():
     g = Game(W, H)
     g.fruits = [_fruit_at(100, 100, r=40)]
-    b = Blade()
-    b.add((600, 400))
+    b, g._motion = swipe((600, 400))
     g._handle_slicing(b)
     assert not g.fruits[0].sliced
     assert g.score == 0
@@ -68,8 +68,7 @@ def test_bomb_stops_scoring_in_same_frame():
     bomb = _fruit_at(W / 2, H / 2, bomb=True)
     fruit = _fruit_at(W / 2, H / 2)      # same spot, would be hit too
     g.fruits = [bomb, fruit]
-    b = Blade()
-    b.add((int(W / 2), int(H / 2)))
+    b, g._motion = swipe((int(W / 2), int(H / 2)))
     g._handle_slicing(b)
     assert g.game_over
     assert g.score == 0                  # the bomb came first, loop broke
@@ -78,8 +77,7 @@ def test_bomb_stops_scoring_in_same_frame():
 def test_combo_bonus_awarded_for_three_in_window():
     g = Game(W, H)
     g.fruits = [_fruit_at(W / 2, H / 2) for _ in range(3)]
-    b = Blade()
-    b.add((int(W / 2), int(H / 2)))
+    b, g._motion = swipe((int(W / 2), int(H / 2)))
     sliced = g._handle_slicing(b)
     assert sliced == 3 and g.score == 3
     g._update_combo(sliced)
@@ -92,8 +90,7 @@ def test_combo_bonus_awarded_for_three_in_window():
 def test_no_combo_below_minimum():
     g = Game(W, H)
     g.fruits = [_fruit_at(W / 2, H / 2) for _ in range(2)]
-    b = Blade()
-    b.add((int(W / 2), int(H / 2)))
+    b, g._motion = swipe((int(W / 2), int(H / 2)))
     sliced = g._handle_slicing(b)
     assert sliced == 2 and g.score == 2
     g._update_combo(sliced)
@@ -110,34 +107,27 @@ def _trail(blade, points):
 
 def test_no_cut_while_the_pen_is_lost():
     g = Game(W, H)
-    b = Blade()
-    _trail(b, [(100 + i, 100) for i in range(12)])          # last point (111, 100)
-    g.fruits = [_fruit_at(111, 100, r=30)]                   # fruit at the last position
+    b, g._motion = feed([(100 + 100 * i, 100) for i in range(4)])    # last point (400, 100)
+    g.fruits = [_fruit_at(400, 100, r=30)]                   # fruit at the last position
     for _ in range(3):
         b.add(None)                                          # pen lost
+        g._motion.add(None, 11.0)
         g._handle_slicing(b)
     assert not g.fruits[0].sliced and g.score == 0
 
 
 def test_reacquired_pen_does_not_cut_across_the_gap():
     g = Game(W, H)
-    b = Blade()
-    _trail(b, [(100 + i, 100) for i in range(12)])
-    b.add(None)
     g.fruits = [_fruit_at(300, 100, r=30)]                   # between old and new position
-    b.add((500, 100))                                        # pen found again far away
+    b, g._motion = feed([(100, 100), (200, 100), None, (500, 100)])  # found again far away
     g._handle_slicing(b)
     assert not g.fruits[0].sliced and g.score == 0
 
 
 def test_cutting_works_again_after_reacquiring():
     g = Game(W, H)
-    b = Blade()
-    _trail(b, [(100, 100), (110, 100)])
-    b.add(None)
-    b.add((500, 100))
-    b.add((560, 100))                                        # a real swipe after the gap
-    g.fruits = [_fruit_at(530, 100, r=20)]
+    b, g._motion = feed([(100, 100), (200, 100), None, (500, 100), (600, 100)])
+    g.fruits = [_fruit_at(550, 100, r=20)]                   # a real swipe after the gap
     g._handle_slicing(b)
     assert g.fruits[0].sliced
 
@@ -180,9 +170,8 @@ def test_same_time_gives_same_throws_at_any_frame_rate(fps):
 def test_combo_window_is_in_seconds(fps):
     g = Game(W, H, rng=random.Random(0))
     g.fruits = [_fruit_at(W / 2, H / 2) for _ in range(3)]
-    b = Blade()
-    b.add((int(W / 2), int(H / 2)))
-    g.update(b, 1.0 / fps)                                   # three cut at once
+    b, motion = swipe((int(W / 2), int(H / 2)))
+    g.update(b, 1.0 / fps, motion)                           # three cut at once
     assert g.score == 3
     empty = Blade()
     t = 0.0
@@ -245,10 +234,8 @@ def test_bomb_in_the_same_swipe_keeps_the_combo_of_the_fruits_cut_before_it():
     falling.vy = 5.0
     g.fruits = [_fruit_at(100, H / 2), _fruit_at(200, H / 2), _fruit_at(300, H / 2),
                 _fruit_at(400, H / 2, bomb=True), falling]
-    b = Blade()
-    b.add((50, int(H / 2)))
-    b.add((450, int(H / 2)))
-    g.update(b, 1 / 30)
+    b, motion = feed([(50, int(H / 2)), (450, int(H / 2))])
+    g.update(b, 1 / 30, motion)
     assert g.game_over
     assert g.score == 3 + 3 * config.COMBO_BONUS_PER_FRUIT
     assert g.lives == g.difficulty.lives            # no physics step after the bomb

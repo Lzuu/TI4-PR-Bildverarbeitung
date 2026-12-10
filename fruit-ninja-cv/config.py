@@ -177,6 +177,8 @@ CUT_WINDOW = 0.12                # Seconds of pen movement that decide direction
 CUT_MAX_GAP = 0.3                # More time than this between two samples starts a new track
 CUT_MAX_SPEED = 15.0             # Faster than this (field widths/s) is no pen movement: new track
 CUT_MIN_SPEED = 1.0              # Minimum cut speed in field widths per second
+SLICE_MIN_SPEED = 0.8            # Same unit: plain fruits and bombs are only cut by a swipe this fast
+                                 # (Teilaufgabe 4; challenge log: slow touch 0.65, slowest real cut 1.35)
 CUT_TOLERANCE_DEG = 30           # Maximum angle between the arrow and the stroke
 CUT_HINT_FRACTION = 0.3          # A too-slow swipe above this share of CUT_MIN_SPEED gets a hint
 

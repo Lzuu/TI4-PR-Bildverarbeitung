@@ -7,6 +7,7 @@ import random
 import pytest
 
 from blade import Blade
+from swipes import swipe
 from game import Game
 from challenge import ChallengeGame
 from fruit import Fruit
@@ -84,10 +85,9 @@ def test_shield_consumes_once_and_does_not_protect_misses():
     game = ChallengeGame(960, 540)
     game.powerups.collect(SHIELD)
     game.powerups.activate()
-    blade = Blade()
-    blade.add((400, 250))
+    blade, motion = swipe((400, 250), 960)
     game.fruits = [at(bomb=True)]
-    game.update(blade, 0)
+    game.update(blade, 0, motion)
     assert not game.game_over and game.powerups.active is None
     game.fruits = [at(y=700)]
     game.fruits[0].vy = 100
@@ -95,7 +95,7 @@ def test_shield_consumes_once_and_does_not_protect_misses():
     game.update(Blade(), 0)
     assert game.lives == lives - 1
     game.fruits = [at(bomb=True)]
-    game.update(blade, 0)
+    game.update(blade, 0, motion)
     assert game.game_over
 
 
@@ -110,9 +110,8 @@ def test_slow_physics_double_scoring_and_clear_on_game_over():
     game.powerups.reset()
     game.powerups.collect(DOUBLE)
     game.powerups.activate()
-    blade = Blade()
-    blade.add(fruit.center)
-    game.update(blade, 0)
+    blade, motion = swipe(fruit.center, 960)
+    game.update(blade, 0, motion)
     assert game.score == 2
     game._end_game()
     assert game.powerups.active is None and game.powerups.slot is None
@@ -126,9 +125,8 @@ def test_collectible_scores_no_points_and_blocks_additional_spawns(monkeypatch):
     game.fruits = [fruit]
     assert not isinstance(game._new_fruit(), PowerFruit)
     fruit.x, fruit.y = 400, 250
-    blade = Blade()
-    blade.add(fruit.center)
-    game.update(blade, 0)
+    blade, motion = swipe(fruit.center, 960)
+    game.update(blade, 0, motion)
     assert game.powerups.slot == fruit.powerup and game.score == 0
     assert not isinstance(game._new_fruit(), PowerFruit)
 
@@ -183,9 +181,8 @@ def test_expired_shield_cannot_save_a_bomb_hit():
     game.powerups.activate()
     game.observe_pen(None, 108)
     game.fruits = [at(bomb=True)]
-    blade = Blade()
-    blade.add((400, 250))
-    game.update(blade, 0)
+    blade, motion = swipe((400, 250), 960)
+    game.update(blade, 0, motion)
     assert game.game_over
 
 
@@ -194,9 +191,8 @@ def test_one_shield_cannot_stop_two_bombs_in_same_frame():
     game.powerups.collect(SHIELD)
     game.powerups.activate()
     game.fruits = [at(bomb=True), at(bomb=True)]
-    blade = Blade()
-    blade.add((400, 250))
-    game.update(blade, 0)
+    blade, motion = swipe((400, 250), 960)
+    game.update(blade, 0, motion)
     assert game.game_over
 
 
@@ -241,7 +237,8 @@ def test_missing_powerfruit_has_no_penalty_and_burst_never_contains_two(monkeypa
 def test_camera_loop_collects_then_activates_from_real_marker(monkeypatch, tmp_path, kind):
     import main as m
     from loop_harness import FakeCamera, green_frame, with_pen, run_loop
-    points = [circle()[0][0]] + [p for p, _ in circle()]
+    start = circle()[0][0]
+    points = [(start[0] - 120, start[1]), start] + [p for p, _ in circle()]    # swipe, then circle
     frames = [with_pen(green_frame(person=False), round(p[0]), round(p[1]) + 30) for p in points]
     camera = FakeCamera(frames)
     game = ChallengeGame(960, 540)
@@ -260,7 +257,7 @@ def test_camera_loop_collects_then_activates_from_real_marker(monkeypatch, tmp_p
     monkeypatch.setattr(m.GameLoop, '_run_screen', screen)
     monkeypatch.setattr(m.time, 'monotonic', lambda: 100 + camera.reads / 30)
     run_loop(monkeypatch, tmp_path, camera, len(frames), BG_MODE='off', SABER_ENABLED=False)
-    assert snapshots[0] == (kind, None)
+    assert snapshots[1] == (kind, None)                # collected by the swipe
     assert snapshots[-1] == (None, kind)
     assert game.score == 0 and not game.game_over
 
