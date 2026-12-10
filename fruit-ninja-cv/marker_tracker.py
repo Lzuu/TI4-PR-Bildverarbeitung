@@ -44,6 +44,7 @@ class MarkerTracker:
         self.last_mask = None            # every pen-coloured pixel of the frame (debug view)
         self.pen_mask = None             # only the contour chosen as the pen (what the suit spares)
         self._no_pen = None              # cached all-zero mask for frames without a pen
+        self.shape = "any"               # "ball": a round blob of limited size (#139)
         self.set_ranges(ranges or [(DEFAULT.lower, DEFAULT.upper)])
 
     # -- colour configuration ----------------------------------------------
@@ -55,6 +56,8 @@ class MarkerTracker:
     def set_color(self, pen):
         """Track a single PenColor."""
         self.set_ranges([(pen.lower, pen.upper)])
+        self.shape = pen.shape
+        self._dir = None
 
     # -- per-frame tracking -------------------------------------------------
     def track(self, frame):
@@ -86,6 +89,8 @@ class MarkerTracker:
         if not contours:
             self._dir = None
             return None
+        if self.shape == "ball":
+            return self._ball(contours, mask, s, full_w, full_h)
         largest = max(contours, key=cv2.contourArea)
         if cv2.contourArea(largest) < config.MIN_MARKER_AREA * s * s:
             self._dir = None
@@ -109,6 +114,36 @@ class MarkerTracker:
         if self.point_mode == "tip":
             centroid = self._tip(largest, centroid)
         return (int(round(centroid[0] / s)), int(round(centroid[1] / s)))
+
+    def _ball(self, contours, mask, s, full_w, full_h):
+        """Ball tip (#139): the largest round contour of ball size; its centre is the point.
+
+        A colour like white is everywhere (wall, lamp, shirt) -- the largest blob would be
+        the wrong one, so size and roundness decide. ``pen_mask`` holds only the ball.
+        """
+        k = (s * config.SCALE) ** 2
+        best, best_area = None, 0.0
+        for c in contours:
+            area = cv2.contourArea(c)
+            if not config.BALL_MIN_AREA * k <= area <= config.BALL_MAX_AREA * k:
+                continue
+            perimeter = cv2.arcLength(c, True)
+            if perimeter <= 0 or 4 * math.pi * area / perimeter ** 2 < config.BALL_MIN_CIRCULARITY:
+                continue
+            if area > best_area:
+                best, best_area = c, area
+        self._dir = None
+        if best is None:
+            return None
+        m = cv2.moments(best)
+        if m["m00"] == 0:
+            return None
+        selected = np.zeros_like(mask)
+        cv2.drawContours(selected, [best], -1, 255, cv2.FILLED)
+        selected = cv2.bitwise_and(mask, cv2.dilate(selected, self._kernel))
+        self.pen_mask = selected if s == 1.0 else cv2.resize(
+            selected, (full_w, full_h), interpolation=cv2.INTER_LINEAR)
+        return (int(round(m["m10"] / m["m00"] / s)), int(round(m["m01"] / m["m00"] / s)))
 
     @staticmethod
     def _rects_touch(a, b):

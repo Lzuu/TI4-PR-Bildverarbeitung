@@ -912,6 +912,27 @@ Kamera ─► main (Loop, States, Input)
     Griffmitte (`hand_skin_patch`), keine Vollbild-Hautsuche.
   - Verworfen: eigenes Handmodell, Vorhersage des Handgelenks (Überschwingen bei 15 fps),
     zweiter One-Euro-Filter auf dem Griff (nur mehr Verzögerung).
+  - **Blaues Band am Stift.** Am oberen Rand der Hand ist ein blaues Band um den Stift
+    gewickelt. `find_band` sucht den nächsten blauen Fleck in Bandgröße
+    (`SABER_BAND_MIN_AREA`…`SABER_BAND_MAX_AREA`) im Umkreis `SABER_BAND_RADIUS` der Spitze;
+    eine große blaue Fläche (Pullover) ist zu groß und zählt nicht. Ist das Band da, endet
+    die Klinge dort und der Griff beginnt dort, die Achse ist Spitze → Band (gemessen, nicht
+    geschätzt). Die Grifflänge misst `hand_length` entlang dieser Achse auf einer lokalen
+    Hautmaske bis zum Ende der Faust (kurze Lücken zwischen Fingern überbrückt, höchstens
+    `SABER_HILT_MAX`), geglättet mit τ = 150 ms; so steckt der Griff ganz in der Hand. Die
+    gemessene Länge bleibt, wenn das Band kurz verdeckt ist und Handschuh, Pose oder Haut
+    übernehmen. Das Band ist nur Darstellung; geschnitten wird weiter allein mit der Spitze.
+
+- **Stiftfarbe Weiß als Kugel (#139).** Neue Farbe `WEISS` (HSV: Sättigung ≤ 45,
+  Helligkeit ≥ 200) mit `shape="ball"`. Weiß kommt im Raum großflächig vor (Wand, Lampe,
+  Shirt), die sonst geltende Regel „größte Kontur“ würde also die falsche Fläche nehmen.
+  Für Kugel-Farben wählt `MarkerTracker._ball` die größte Kontur, die rund ist
+  (4π·Fläche/Umfang² ≥ `BALL_MIN_CIRCULARITY`, 0,65) und in der Größe einer Kugel liegt
+  (`BALL_MIN_AREA`…`BALL_MAX_AREA`, skaliert mit `SCALE²`). Der Punkt ist ihr Mittelpunkt;
+  `pen_mask` enthält nur die Kugel, damit der Anzug keine weißen Flächen daneben ausspart.
+  Die Farbfelder im Menü verteilen sich jetzt für beliebig viele Farben um die Mitte.
+  Grenze: Eine weiße Kugel vor einer gleich hellen weißen Wand ist farblich nicht zu
+  trennen.
 
 - **Power-ups wirken sofort (#141, ersetzt die Kreisgeste aus #34).** Eine zerschnittene
   Spezialfrucht startet ihre Wirkung im selben Frame.

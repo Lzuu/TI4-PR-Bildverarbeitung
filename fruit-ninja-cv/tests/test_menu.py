@@ -22,6 +22,16 @@ def test_click_inside_swatch_is_a_hit():
         assert not m._hit((cx + r + 50, cy), (cx, cy, r))  # far away misses
 
 
+def test_one_swatch_per_colour_without_overlap_and_centred():
+    from colors import COLORS
+    w, h = config.WIDTH, config.HEIGHT
+    swatches = m.color_swatches(w, h)
+    assert len(swatches) == len(COLORS) == 4
+    for (ax, ay, ar), (bx, by, br) in zip(swatches, swatches[1:]):
+        assert bx - ax > ar + br                         # gap between neighbours
+    assert abs((swatches[0][0] + swatches[-1][0]) / 2 - w / 2) <= 1
+
+
 def test_start_target_is_above_quit_target():
     start = m.menu_start_target(config.WIDTH, config.HEIGHT)
     quit_t = m.quit_target(config.WIDTH, config.HEIGHT)

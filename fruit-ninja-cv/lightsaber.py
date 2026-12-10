@@ -117,6 +117,89 @@ def hand_skin_patch(frame, saber, radius=None):
     return x0, y0, skin_mask(frame[y0:y1, x0:x1])
 
 
+def find_band(frame, tip, radius=None):
+    """Centre of the blue band on the pen, or None (#133).
+
+    The band marks where the player's hand begins: the blade ends there and the
+    hilt starts. The nearest blue blob of band size within ``radius`` of ``tip``
+    counts; a big blue area (pullover) is too large, a blob at the tip leaves no blade.
+    """
+    s2 = config.SCALE ** 2
+    radius = config.SABER_BAND_RADIUS * config.SCALE if radius is None else radius
+    h, w = frame.shape[:2]
+    x0, y0 = max(int(tip[0] - radius), 0), max(int(tip[1] - radius), 0)
+    x1, y1 = min(int(tip[0] + radius) + 1, w), min(int(tip[1] + radius) + 1, h)
+    if x1 - x0 < 3 or y1 - y0 < 3:
+        return None
+    hsv = cv2.cvtColor(frame[y0:y1, x0:x1], cv2.COLOR_BGR2HSV)
+    blue = cv2.inRange(hsv, config.SABER_BAND_LOWER, config.SABER_BAND_UPPER)
+    n, _labels, stats, centroids = cv2.connectedComponentsWithStats(blue, connectivity=8)
+    best, best_dist = None, None
+    for i in range(1, n):
+        area = stats[i, cv2.CC_STAT_AREA]
+        if not config.SABER_BAND_MIN_AREA * s2 <= area <= config.SABER_BAND_MAX_AREA * s2:
+            continue
+        cx, cy = centroids[i][0] + x0, centroids[i][1] + y0
+        dist = math.hypot(cx - tip[0], cy - tip[1])
+        if dist < 15 * config.SCALE or dist > radius:
+            continue
+        if best_dist is None or dist < best_dist:
+            best, best_dist = (float(cx), float(cy)), dist
+    return best
+
+
+def hand_length(frame, band, direction, max_length=None, gap=None):
+    """How far the hand reaches from ``band`` along ``direction`` (unit, away from the
+    tip): the hilt length that covers the whole fist, or None without skin (#133).
+
+    Walks along the pen axis on a local skin mask (a 9 px wide strip); the band itself
+    and short gaps between fingers are bridged, the first longer gap ends the hand.
+    """
+    max_length = config.SABER_HILT_MAX * config.SCALE if max_length is None else max_length
+    gap = 8 * config.SCALE if gap is None else gap
+    band = np.asarray(band, float)
+    u = np.asarray(direction, float)
+    u = u / max(float(np.linalg.norm(u)), 1e-6)
+    end = band + u * max_length
+    pad = int(6 * config.SCALE) + 4
+    h, w = frame.shape[:2]
+    x0, y0 = max(0, int(min(band[0], end[0])) - pad), max(0, int(min(band[1], end[1])) - pad)
+    x1, y1 = min(w, int(max(band[0], end[0])) + pad + 1), min(h, int(max(band[1], end[1])) + pad + 1)
+    if x1 - x0 < 4 or y1 - y0 < 4:
+        return None
+    skin = skin_mask(frame[y0:y1, x0:x1])
+    normal = np.array((-u[1], u[0]))
+    steps = np.arange(0, int(max_length) + 1, dtype=float)
+    hit = np.zeros(len(steps), bool)
+    for offset in (-4, 0, 4):
+        pts = band + np.outer(steps, u) + normal * offset * config.SCALE
+        xs, ys = np.rint(pts[:, 0]).astype(int) - x0, np.rint(pts[:, 1]).astype(int) - y0
+        inside = (xs >= 0) & (xs < x1 - x0) & (ys >= 0) & (ys < y1 - y0)
+        hit[inside] |= skin[ys[inside], xs[inside]] > 0
+    last = None
+    for step, on in zip(steps, hit):
+        if on:
+            last = step
+        elif last is not None and step - last > gap:
+            break
+        elif last is None and step > 2 * gap:          # band thickness, then the hand must start
+            break
+    if last is None:
+        return None
+    return float(min(last + 6 * config.SCALE, max_length))
+
+
+def measure_band(frame, tip):
+    """Band position and the hilt length through the hand: ``(band, hilt)``, each may be None."""
+    if tip is None:
+        return None, None
+    band = find_band(frame, tip)
+    if band is None:
+        return None, None
+    axis = np.subtract(band, tip)
+    return band, hand_length(frame, band, axis / max(float(np.linalg.norm(axis)), 1e-6))
+
+
 def find_hand(skin, tip, radius, exclude=None, min_area=None, hand_size=None):
     """Where the hand holding the pen is, or None.
 
@@ -210,6 +293,8 @@ class SaberTracker:
         self._candidate = None
         self._angle_candidate = None
         self._easing = False             # hilt glides to a new hand instead of snapping (#133)
+        self._band = None                # damped band position (#133)
+        self._hand_hilt = None           # smoothed hilt length measured through the hand
         self.visibility = 0.
 
     @property
@@ -318,9 +403,43 @@ class SaberTracker:
         self._streak+=self._dt*config.REF_FPS
         if self._streak+1e-6>=self.confirm_frames:
             self._source,self._streak=source,0.
-            logger.info('Saber hilt %s','on the tracked hand (glove or pose)' if source=='glove' else 'on the skin hand')
+            logger.info('Saber hilt %s',{'glove':'on the tracked hand (glove or pose)',
+                                         'band':'at the blue band on the pen'}.get(source,'on the skin hand'))
 
-    def update(self, tip, skin, face=None, hands=None, now=None, source=None):
+    @staticmethod
+    def _damp(previous, value, dt):
+        """Small jitter is damped within a 3px*scale error bound; large moves pass through."""
+        if previous is None:
+            return value
+        delta=value-previous;distance=float(np.linalg.norm(delta))
+        if distance>=12*config.SCALE:
+            return value
+        fitted=previous+delta*(1-math.exp(-dt/.055))
+        error=value-fitted;length=float(np.linalg.norm(error))
+        return fitted if length<=3*config.SCALE else value-error/length*3*config.SCALE
+
+    def _on_band(self, tip, band, measured):
+        """Blade from the tip to the band, hilt from the band through the hand (#133)."""
+        self._band=self._damp(self._band,np.asarray(band,float),self._dt)
+        tip=np.asarray(tip,float)
+        axis=self._band-tip;distance=float(np.linalg.norm(axis))
+        if distance<15*config.SCALE:
+            return None
+        if measured is not None and math.isfinite(measured):
+            alpha=1-math.exp(-self._dt/.15)
+            self._hand_hilt=measured if self._hand_hilt is None else self._hand_hilt+(measured-self._hand_hilt)*alpha
+        hilt=self._hand_hilt if self._hand_hilt is not None else (
+            self.hilt_length if self.hilt_length is not None else config.SABER_HILT_LENGTH*config.SCALE)
+        u=axis/distance
+        self.angle,self.length=math.atan2(u[0],u[1]),distance
+        self._offset,self._easing,self._candidate,self._pending=None,False,None,0.
+        self._grip_time,self._grip_tip=self._now,tip.copy()
+        point=lambda value:tuple(np.rint(value).astype(int))
+        return Saber(point(tip),point(self._band),point(self._band+u*hilt))
+
+    def update(self, tip, skin, face=None, hands=None, now=None, source=None, band=None, hilt=None):
+        """``band``: blue band on the pen (blade ends, hilt begins); ``hilt``: hilt length
+        measured through the hand -- both from ``measure_band``, optional (#133)."""
         now=(0. if self._last_time is None else self._last_time+1/config.REF_FPS) if now is None else float(now)
         if not math.isfinite(now):
             self._reset()
@@ -349,7 +468,17 @@ class SaberTracker:
         else:self._tip=tip
         tip=tuple(np.rint(self._tip).astype(int))
         self._tip_time,self.visibility=now,1.
+        if band is not None and np.isfinite(band).all():
+            saber=self._on_band(tip,band,hilt)
+            if saber is not None:
+                self._note('band')
+                self._saved=saber
+                return saber
+        else:
+            self._band=None
         hilt=self.hilt_length if self.hilt_length is not None else config.SABER_HILT_LENGTH*config.SCALE
+        if self._hand_hilt is not None:
+            hilt=self._hand_hilt         # the hand measured at the band keeps its size
         if self.length is None:
             self.length=self.blade_length if self.blade_length is not None else config.SABER_LENGTH*config.SCALE
         grip=self._glove(tip,hands)

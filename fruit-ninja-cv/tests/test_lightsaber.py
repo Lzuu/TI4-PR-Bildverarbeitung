@@ -461,3 +461,75 @@ def test_hand_skin_patch_covers_only_the_region_around_the_hilt():
     assert mask.shape[0] < 200 and mask.shape[1] < 200    # local, not the whole frame
     assert x0 <= 300 < x0 + mask.shape[1] and y0 <= 320 < y0 + mask.shape[0]
     assert mask[320 - y0, 300 - x0] > 0
+
+
+# -- #133: a blue band on the pen marks where the blade ends and the hilt begins ----
+BLUE = (200, 60, 20)                                      # BGR, saturated blue
+SKIN = (120, 160, 210)
+
+
+def _pen_with_band(band_y=300, hand=(305, 385), pullover=False):
+    """Pen tip at (300, 150), blue band at band_y, a skin-coloured fist below it."""
+    frame = np.full((500, 600, 3), (40, 40, 40), np.uint8)
+    cv2.rectangle(frame, (295, 150), (305, band_y - 5), (180, 0, 255), -1)   # pen
+    if hand is not None:
+        cv2.rectangle(frame, (270, hand[0]), (330, hand[1]), SKIN, -1)       # fist
+    cv2.rectangle(frame, (292, band_y - 5), (308, band_y + 4), BLUE, -1)     # band
+    if pullover:
+        cv2.rectangle(frame, (380, 200), (600, 500), BLUE, -1)               # big blue area
+    return frame
+
+
+def test_band_is_found_at_the_blue_marker_near_the_tip():
+    band = lightsaber.find_band(_pen_with_band(), (300, 150))
+    assert band is not None and math.dist(band, (300, 300)) <= 2
+
+
+def test_a_big_blue_area_is_not_the_band():
+    frame = _pen_with_band(pullover=True)
+    band = lightsaber.find_band(frame, (300, 150))
+    assert math.dist(band, (300, 300)) <= 2
+    frame[290:310, 290:310] = (40, 40, 40)                # band hidden: only the pullover is blue
+    assert lightsaber.find_band(frame, (300, 150)) is None
+
+
+def test_no_band_too_close_or_out_of_reach():
+    frame = np.full((500, 600, 3), (40, 40, 40), np.uint8)
+    assert lightsaber.find_band(frame, (300, 150)) is None
+    cv2.rectangle(frame, (292, 152), (308, 160), BLUE, -1)        # right at the tip: no blade
+    assert lightsaber.find_band(frame, (300, 150)) is None
+
+
+def test_hilt_reaches_through_the_whole_hand():
+    frame = _pen_with_band(hand=(305, 385))
+    length = lightsaber.hand_length(frame, (300, 300), (0.0, 1.0))
+    assert 85 <= length <= 85 + 12                        # band -> bottom of the fist (+ margin)
+
+
+def test_hilt_length_bridges_a_small_gap_between_fingers():
+    frame = _pen_with_band(hand=(305, 385))
+    frame[340:344, 260:340] = (40, 40, 40)                # dark line between two fingers
+    assert lightsaber.hand_length(frame, (300, 300), (0.0, 1.0)) >= 85
+
+
+def test_without_a_hand_below_the_band_the_hilt_keeps_its_default():
+    frame = _pen_with_band(hand=None)
+    assert lightsaber.hand_length(frame, (300, 300), (0.0, 1.0)) is None
+
+
+def test_with_a_band_the_blade_ends_at_the_band_and_the_hilt_starts_there():
+    tracker = lightsaber.SaberTracker()
+    hands = {"r": (420.0, 330.0)}                         # a pose hand elsewhere is ignored
+    s = tracker.update((300, 150), None, hands=hands, band=(300, 300), hilt=90)
+    assert math.dist(s.hilt_top, (300, 300)) <= 1
+    assert math.dist(s.hilt_bottom, (300, 390)) <= 1
+    tilted = lightsaber.SaberTracker().update((300, 150), None, band=(380, 210), hilt=50)
+    direction = np.subtract((380, 210), (300, 150)) / 100.0
+    assert math.dist(tilted.hilt_bottom, np.add((380, 210), direction * 50)) <= 1.5
+
+
+def test_hilt_length_from_the_hand_is_smoothed():
+    tracker = lightsaber.SaberTracker()
+    tracker.update((300, 150), None, band=(300, 300), hilt=90)
+    s = tracker.update((300, 150), None, band=(300, 300), hilt=40)     # one short measurement
+    assert s.hilt_bottom[1] - 300 > 70
