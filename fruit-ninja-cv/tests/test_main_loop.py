@@ -366,7 +366,7 @@ def _record_saber(monkeypatch):
         return draw(frame, saber, color, **kwargs)
 
     def recording_skin(frame):
-        skins.append(1)
+        skins.append(frame.shape[:2])                 # a local patch is smaller than the frame
         return skin_mask(frame)
     monkeypatch.setattr(lightsaber, "draw_saber", recording_draw)
     monkeypatch.setattr(lightsaber, "skin_mask", recording_skin)
@@ -873,3 +873,37 @@ def test_a_pen_resting_on_a_fruit_does_not_cut_it_in_the_classic_game(monkeypatc
                                swipe=[(w / 2, h * 0.7)] * 12)
     assert games and not fruit.sliced
 
+
+
+# -- #133: without gloves the hilt sits on the pose hand -----------------------
+def _fake_pose_tracker(monkeypatch, pose):
+    tracker = types.SimpleNamespace(update=lambda *a, **k: pose, _last_verified=None,
+                                    infer=None)
+    monkeypatch.setattr(m.pose_tracking, "create_tracker", lambda: tracker)
+
+
+def _right_arm_pose():
+    from pose_tracking import Pose
+    points = np.zeros((33, 3), np.float32)
+    confidence = np.zeros(33, np.float32)
+    for joint, xy in {14: (75, 330), 16: (75, 420), 18: (90, 445), 20: (75, 450)}.items():
+        points[joint, :2] = xy
+        confidence[joint] = 1
+    return Pose(points, confidence)
+
+
+def test_helmet_only_puts_the_hilt_on_the_pose_hand(monkeypatch, tmp_path):
+    sabers, skins = _record_saber(monkeypatch)
+    pose = _right_arm_pose()
+    _fake_pose_tracker(monkeypatch, pose)
+    (tmp_path / "settings.json").write_text(json.dumps({"suit_on": False}))
+    run_loop(monkeypatch, tmp_path, FakeCamera([with_pen(green_frame(), 75)]), 3,
+             BG_MODE="greenscreen", SUIT_ENABLED=True)
+    grip = lightsaber.pose_grips(pose)["r"]
+    drawn = [s for s in sabers if s is not None]
+    assert len(drawn) == 3
+    for s in drawn:
+        centre = (np.array(s.hilt_top) + np.array(s.hilt_bottom)) / 2
+        assert np.hypot(*(centre - grip)) <= 1.5          # from the first frame on
+    full = (m.config.HEIGHT, m.config.WIDTH)
+    assert skins and full not in skins                    # only local patches for the fingers

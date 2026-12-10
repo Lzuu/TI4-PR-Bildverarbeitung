@@ -292,7 +292,11 @@ def test_a_clearly_closer_second_hand_takes_over(monkeypatch):
     close = (300 - 60, 150 + 60)                                   # ~85 px < 0.7 * 153
     s = t.update(POINT, None, hands={"r": GRIP, "l": close})
     assert math.dist(_hilt_centre(s),GRIP) <= 1                   # transient crossings do not switch
-    for _ in range(5):s=t.update(POINT,None,hands={'r':GRIP,'l':close})
+    # #133: the hilt glides over to the new hand within a few frames instead of snapping
+    s=t.update(POINT,None,hands={'r':GRIP,'l':close})
+    for _ in range(3):s=t.update(POINT,None,hands={'r':GRIP,'l':close})
+    assert 1 < math.dist(_hilt_centre(s), close) < math.dist(GRIP, close)
+    for _ in range(10):s=t.update(POINT,None,hands={'r':GRIP,'l':close})
     assert math.dist(_hilt_centre(s), close) <= 1
 
 
@@ -377,3 +381,83 @@ def test_quarter_size_glow_keeps_its_light_and_shape(monkeypatch):
     lit = half.max(axis=2) > 0
     assert abs(int(quarter.sum()) / int(half.sum()) - 1) < 0.03
     assert np.abs(quarter.astype(int) - half)[lit].mean() < 1.5
+
+
+# -- #133: hilt on the pose hand when no glove is drawn ------------------------
+import config
+from pose_tracking import Pose
+
+
+def _arm_pose(wrist=(100, 200), elbow=(100, 110), index=(100, 260), pinky=(130, 250),
+              side="r"):
+    """Pose with one arm set; every other joint invisible."""
+    e, w, p, i = (14, 16, 18, 20) if side == "r" else (13, 15, 17, 19)
+    points = np.zeros((33, 3), np.float32)
+    confidence = np.zeros(33, np.float32)
+    for joint, xy in ((e, elbow), (w, wrist), (p, pinky), (i, index)):
+        if xy is not None:
+            points[joint, :2] = xy
+            confidence[joint] = 1
+    return Pose(points, confidence)
+
+
+def test_pose_grip_lies_between_wrist_and_middle_knuckle():
+    grips = lightsaber.pose_grips(_arm_pose(elbow=(100, 80)))   # forearm 120: no clamping
+    w, i, p = np.array((100, 200)), np.array((100, 260)), np.array((130, 250))
+    expected = w + config.SABER_POSE_GRIP * ((2 * i + p) / 3 - w)
+    assert set(grips) == {"r"}
+    assert np.allclose(grips["r"], expected, atol=0.01)
+
+
+def test_pose_grip_without_knuckles_extends_the_forearm():
+    grips = lightsaber.pose_grips(_arm_pose(index=None, pinky=None))
+    x, y = grips["r"]
+    assert abs(x - 100) < 0.01                            # along elbow -> wrist
+    assert y > 200                                        # beyond the wrist, into the hand
+    assert y - 200 <= config.SABER_PALM_MAX * 90 + 0.01
+
+
+def test_pose_grip_clamps_a_wild_knuckle_to_the_forearm_length():
+    grips = lightsaber.pose_grips(_arm_pose(index=(100, 600), pinky=(100, 600)))
+    reach = np.hypot(grips["r"][0] - 100, grips["r"][1] - 200)
+    assert reach <= config.SABER_POSE_GRIP * config.SABER_PALM_MAX * 90 + 0.01
+
+
+def test_no_wrist_no_grip():
+    assert lightsaber.pose_grips(_arm_pose(wrist=None)) == {}
+    assert lightsaber.pose_grips(None) == {}
+
+
+def test_a_wrist_lost_by_the_tracker_gives_no_grip():
+    pose = _arm_pose()
+    pose.stale = np.zeros(33, bool)
+    pose.stale[16] = True                                 # optical flow lost it: old position
+    assert lightsaber.pose_grips(pose) == {}
+
+
+def test_hilt_eases_from_the_skin_hand_to_the_pose_hand():
+    tracker = lightsaber.SaberTracker()
+    tip = (300, 150)
+    skin = np.zeros((500, 600), np.uint8)
+    cv2.circle(skin, (300, 290), 30, 255, -1)             # skin hand straight below
+    for _ in range(3):
+        before = tracker.update(tip, skin)
+    start = (np.array(before.hilt_top) + before.hilt_bottom) / 2
+    grip = np.array((380.0, 260.0))                       # pose hand somewhere else
+    gap = np.linalg.norm(grip - start)
+    first = tracker.update(tip, skin, hands={"r": tuple(grip)})
+    centre = lambda s: (np.array(s.hilt_top) + s.hilt_bottom) / 2
+    assert np.linalg.norm(centre(first) - start) < 0.8 * gap     # no snap in one frame
+    for _ in range(6):
+        last = tracker.update(tip, skin, hands={"r": tuple(grip)})
+    assert np.linalg.norm(centre(last) - grip) <= 6
+
+
+def test_hand_skin_patch_covers_only_the_region_around_the_hilt():
+    frame = np.zeros((500, 600, 3), np.uint8)
+    frame[:] = (120, 160, 210)                            # skin tone everywhere
+    saber = lightsaber.Saber((300, 150), (300, 300), (300, 340))
+    x0, y0, mask = lightsaber.hand_skin_patch(frame, saber)
+    assert mask.shape[0] < 200 and mask.shape[1] < 200    # local, not the whole frame
+    assert x0 <= 300 < x0 + mask.shape[1] and y0 <= 320 < y0 + mask.shape[0]
+    assert mask[320 - y0, 300 - x0] > 0

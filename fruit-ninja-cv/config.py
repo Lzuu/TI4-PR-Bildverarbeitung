@@ -133,6 +133,10 @@ SABER_LENGTH = 110               # Blade length in px at REF_HEIGHT (scaled), do
 SABER_HILT_LENGTH = 45           # Hilt length in px at REF_HEIGHT (scaled), below the blade
 SABER_HAND_RADIUS = 220          # Hand (skin blob) is searched within this distance of the pen tip
 SABER_GLOVE_GRIP = 0.45          # With the suit the hilt sits on the drawn glove: palm centre, wrist (0) -> fingertips (1)
+SABER_POSE_GRIP = 0.6           # Without a glove (#133): palm centre from the pose, wrist (0) -> middle knuckle (1)
+SABER_PALM_MIN = 0.25            # Wrist -> knuckle is clamped to this ...
+SABER_PALM_MAX = 0.55            # ... and this fraction of the forearm (pose hand points are coarse)
+SABER_PALM_FALLBACK = 0.4        # No knuckle: the palm continues the forearm by this fraction
 SABER_HAND_SWITCH = 0.7          # The other glove takes the saber only when closer than this x the current one
 
 # ---------------------------------------------------------------------------

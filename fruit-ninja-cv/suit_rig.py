@@ -19,6 +19,7 @@ import config
 from pose_tracking import find_player
 from smoothing import OneEuroFilter
 from perf import StageAccumulator
+from body_fit import measure_body
 
 logger = logging.getLogger(__name__)
 ASSET_DIR = Path(__file__).resolve().parent / "suit_assets"
@@ -321,6 +322,11 @@ class SuitRenderer:
         self._clear_fit()
 
     def _clear_fit(self):
+        self.measurements = None
+        self._torso_length = None
+        self._torso_time = None
+        self._torso_ratio = None
+        self._torso_verified = None
         self._body_size = None
         self._size_time = None
         self._waist = None               # smoothed garment width at the hips (#102)
@@ -378,35 +384,11 @@ class SuitRenderer:
         return self.head
 
     def body_scale(self, pose, mask, now=None):
-        """One shared garment size from shoulders and robust torso cross-sections.
-
-        These are image-space widths, not an inferred physical circumference.
-        Keep a generous fit and never resize left/right limbs independently.
-        With ``now`` the size follows the measurement smoothed over time (#102).
-        """
-        shoulder = float(np.linalg.norm(pose.points[11, :2] - pose.points[12, :2]))
-        if shoulder < 8:
-            return shoulder
-        top = pose.points[[11, 12], :2].mean(axis=0)
-        bottom = (
-            pose.points[[23, 24], :2].mean(axis=0)
-            if all(pose.valid(i) for i in (23, 24))
-            else top + (0, shoulder * 1.4)
-        )
-        samples = []
-        for t in (0.25, 0.4, 0.55, 0.7):
-            cx, cy = np.rint(top * (1 - t) + bottom * t).astype(int)
-            if not (0 <= cy < mask.shape[0] and 0 <= cx < mask.shape[1] and mask[cy, cx]):
-                continue
-            left = right = cx
-            limit = int(shoulder * 0.85)
-            while left > max(0, cx - limit) and mask[cy, left - 1]:
-                left -= 1
-            while right < min(mask.shape[1] - 1, cx + limit) and mask[cy, right + 1]:
-                right += 1
-            samples.append(right - left)
-        measured = max(shoulder, float(np.percentile(samples, 35)) * 1.12 if samples else shoulder)
-        measured = min(measured, shoulder * 1.65)
+        """Shared 2D fit, retaining the time-based size filter from #102."""
+        self.measurements = measure_body(pose, mask, require_hip_support=config.SUIT_STYLE == "fabric")
+        if self.measurements is None:
+            return 0
+        measured = self.measurements.shoulder_width
         measured = _ease(self._body_size, measured, self._size_time, now)
         self._body_size, self._size_time = measured, now
         return measured
@@ -448,24 +430,22 @@ class SuitRenderer:
         )
 
     def _torso(self, pose, bbox, face):
-        if pose is not None and all(pose.valid(i) for i in (11, 12)):
-            shoulders = pose.points[[11, 12], :2].copy()
-            shoulders = shoulders[np.argsort(shoulders[:, 0])]
-            # Fabric style: the hips are mostly outside the picture and only guessed by
-            # the pose; the torso hangs on the shoulders alone so it cannot jump (#121).
-            if config.SUIT_STYLE != "fabric" and all(pose.valid(i) for i in (23, 24)):
-                hips = pose.points[[23, 24], :2].copy()
-                hips = hips[np.argsort(hips[:, 0])]
-            else:
-                # Torso continuation only: a cropped waist is not an invented arm/leg.
-                down = np.array((0, np.linalg.norm(shoulders[1] - shoulders[0]) * 1.45))
-                hips = shoulders + down
-            span = shoulders[1] - shoulders[0]
-            shoulders[0] -= span * 0.10
-            shoulders[1] += span * 0.10
-            hips[0] -= span * 0.13
-            hips[1] += span * 0.13
-            return np.float32([shoulders[0], shoulders[1], hips[0], hips[1]])
+        if self.measurements is not None:
+            quad = self.measurements.quad()
+            delta = self.measurements.hip_center - self.measurements.shoulder_center
+            target = self.measurements.torso_length
+            if self.measurements.quality != 'estimated':
+                self._torso_ratio = target / self.measurements.shoulder_width
+                self._torso_verified = self._size_time
+            elif (self._torso_verified is not None and self._size_time is not None
+                  and 0 <= self._size_time - self._torso_verified <= .3):
+                target = self.measurements.shoulder_width * self._torso_ratio
+            length = _ease(self._torso_length, target,
+                           self._torso_time, self._size_time)
+            self._torso_length, self._torso_time = length, self._size_time
+            offset = delta * (length / self.measurements.torso_length - 1)
+            quad[2:] += offset
+            return quad
         if face is not None:
             x, y, w, h = face
             cx = x + w / 2
@@ -537,22 +517,15 @@ class SuitRenderer:
             roi[:] = _lerp8(roi, tint, strength)
 
     def _fit_waist(self, quad, mask, now=None):
-        """Skeletal hips are internal joints; the garment fits the outer body."""
-        center = (quad[2] + quad[3]) / 2
-        y, x = round(float(center[1])), round(float(center[0]))
-        if not (0 <= y < mask.shape[0] and 0 <= x < mask.shape[1] and mask[y, x]):
+        """Use the common model; retain the existing waist time filter (#102)."""
+        if self.measurements is None:
             return quad
-        left = right = x
-        while left > 0 and mask[y, left - 1]:
-            left -= 1
-        while right < mask.shape[1] - 1 and mask[y, right + 1]:
-            right += 1
-        shoulder = float(np.linalg.norm(quad[1] - quad[0]))
+        center = (quad[2] + quad[3]) / 2
         hip = quad[3] - quad[2]
         length = float(np.linalg.norm(hip))
         if length < 2:
             return quad
-        target = float(np.clip((right - left) * 0.85, length * 0.85, shoulder * 2.1))
+        target = self.measurements.hip_width
         target = _ease(self._waist, target, self._waist_time, now)
         self._waist, self._waist_time = target, now
         fitted = quad.copy()
@@ -584,6 +557,7 @@ class SuitRenderer:
         with timings.stage("suit_masks"):
             player, bbox = _component(mask, player)
         self.last_parts = []
+        self.measurements = None
         if bbox is None:
             self.reset()
             return frame
@@ -649,7 +623,7 @@ class SuitRenderer:
                 length = float(np.linalg.norm(span))
                 if length > 2 and width >= 8:
                     center = (quad[0] + quad[1]) / 2
-                    half = span / length * max(length, width * 1.1) / 2
+                    half = span / length * width / 2
                     quad[0], quad[1] = center - half, center + half
             if width >= 8 and config.SUIT_STYLE != "fabric":
                 # Limb sprites only in the rig style; with fabric the body is the mask (#121).

@@ -189,8 +189,10 @@ def test_torso_and_raised_forearm_are_distinct_transformed_parts():
 def test_torso_waist_adapts_to_body_outline_not_only_distance_between_hip_joints():
     pose=sample_pose()
     raw=np.full((200,160,3),80,np.uint8)
-    narrow=np.zeros((200,160),np.uint8);narrow[10:190,35:125]=255
-    wide=np.zeros_like(narrow);wide[10:190,10:150]=255
+    # Plausible body outline relative to 50px shoulder landmarks. Whole-frame
+    # widths (the old fixture) are now rejected as contamination, not body size.
+    narrow=np.zeros((200,160),np.uint8);narrow[10:190,54:106]=255
+    wide=np.zeros_like(narrow);wide[10:190,45:115]=255
     r=SuitRenderer();r.render(raw.copy(),raw,narrow,pose=pose,now=0)
     first=next(p for p in r.last_parts if p['name']=='torso')['endpoints']
     r=SuitRenderer();r.render(raw.copy(),raw,wide,pose=pose,now=0)
