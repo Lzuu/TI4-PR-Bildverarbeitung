@@ -787,3 +787,40 @@ def test_every_state_has_a_screen_method():
 def test_the_loop_wrapper_still_runs_the_game_loop(monkeypatch, tmp_path):
     frames_run = run_loop(monkeypatch, tmp_path, FakeCamera([green_frame()]), 3, BG_MODE="off")
     assert frames_run == 3
+
+
+# -- #131: the suit can be switched off in the menu (helmet stays) -----------
+import json
+
+
+def _record_helmet_only(monkeypatch):
+    calls = []
+    original = m.suit.dress
+
+    def recording(*a, **k):
+        calls.append(k.get("helmet_only", False))
+        return original(*a, **k)
+    monkeypatch.setattr(m.suit, "dress", recording)
+    return calls
+
+
+def test_suit_click_switches_to_helmet_only_and_is_saved(monkeypatch, tmp_path):
+    calls = _record_helmet_only(monkeypatch)
+    W, H = m.config.WIDTH, m.config.HEIGHT
+
+    def clicks(n, mouse):
+        if n == 2:
+            _click(mouse, m.suit_button(W, H))
+    run_loop(monkeypatch, tmp_path, FakeCamera([green_frame()]), 5, on_frame=clicks,
+             BG_MODE="greenscreen", SUIT_ENABLED=True)
+    assert calls[0] is False and calls[-1] is True       # full suit first, then helmet only
+    saved = json.loads((tmp_path / "settings.json").read_text())
+    assert saved["suit_on"] is False
+
+
+def test_saved_suit_setting_is_used_at_start(monkeypatch, tmp_path):
+    calls = _record_helmet_only(monkeypatch)
+    (tmp_path / "settings.json").write_text(json.dumps({"suit_on": False}))
+    run_loop(monkeypatch, tmp_path, FakeCamera([green_frame()]), 3,
+             BG_MODE="greenscreen", SUIT_ENABLED=True)
+    assert calls and all(calls)
