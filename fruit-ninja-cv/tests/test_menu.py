@@ -159,3 +159,22 @@ def test_difficulty_screen_explains_the_swipe(monkeypatch):
                              m.quit_target(config.WIDTH, config.HEIGHT), None, 0.0, None,
                              (255, 0, 255))
     assert m.SWIPE_HINT in texts
+
+
+
+def test_zoom_button_sits_above_the_camera_button():
+    w, h = config.WIDTH, config.HEIGHT
+    zx, zy, zw, zh = m.zoom_button(w, h)
+    cx, cy, cw, ch = m.camera_button(w, h)
+    assert zx == cx and zy + zh <= cy
+    for other in (m.camera_button(w, h), m.background_button(w, h), m.suit_button(w, h),
+                  m.settings_button(w, h)):
+        assert not _overlap(m.zoom_button(w, h), other)
+
+
+def test_zoom_click_left_half_smaller_right_half_bigger():
+    w, h = config.WIDTH, config.HEIGHT
+    x, y, bw, bh = m.zoom_button(w, h)
+    assert m.handle_zoom_click((x + 5, y + 5), 1.0, w, h) < 1.0
+    assert m.handle_zoom_click((x + bw - 5, y + 5), 1.0, w, h) > 1.0
+    assert m.handle_zoom_click((-50, -50), 1.0, w, h) == 1.0

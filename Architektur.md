@@ -960,6 +960,25 @@ Kamera ─► main (Loop, States, Input)
   - Die in Teilaufgabe 4 geforderte Geste ist der Wisch (#135); die Kreisgeste war
     nur für die Power-ups da.
 
+- **Zoom (#144).** Das Kamerabild wird nach dem Zuschnitt auf das Seitenverhältnis
+  gezoomt, bevor Erkennung und Spiel es sehen; alle Koordinaten (Stift, Spieler, Früchte)
+  sind die des gezoomten Bildes.
+  - **Greenscreen-Modus: automatisch auf die Ränder des Greenscreens.** `background.green_span`
+    sucht die Spalten mit mindestens `ZOOM_GREEN_COLUMN` (30 %) Hintergrundgrün; die erste
+    und letzte sind linker und rechter Rand (der Spieler verdeckt nur die Mitte).
+    `fit_to_span` schneidet so zu, dass diese Ränder die Bildränder sind, im
+    Seitenverhältnis des Spielfelds, mittig auf dem Grün und nie über das Kamerabild
+    hinaus. Die Kanten werden nach innen gerundet, damit kein Streifen Raum sichtbar
+    bleibt. Gemessen wird nur außerhalb des Spiels, höchstens jede
+    `ZOOM_GREEN_INTERVAL` s, und übernommen nur bei einer Änderung über
+    `ZOOM_GREEN_TOLERANCE` -- das Bild steht beim Spielen still. Ein neuer Ausschnitt ist
+    eine neue Quelle (`mode_session`), Pose- und YOLO-Zwischenstände werden verworfen.
+  - **Andere Modi: Kachel „− Zoom 100 % +“** über der Kameraauswahl, Stufen
+    `ZOOM_STEPS` (0,5 bis 2,0), gespeichert als `zoom` in `settings.json`. Unter 100 %
+    wird das Bild unten mittig verkleinert, der Rand zeigt den Weltraum; die Spielermaske
+    ist außerhalb des Bildrechtecks immer 0 (`clip_to_view`). Über 100 % wird die Mitte
+    vergrößert. Ein Zoomwechsel verwirft das Referenzbild des Modus „Normal“.
+
 ## Qualitätssicherung
 - **Tests:** `fruit-ninja-cv/tests/` (pytest), laufen ohne Kamera/GUI.
 - **Logging:** `logs/fruit-ninja.log` (rotierend), Konsole zeigt nur Warnungen/Fehler.

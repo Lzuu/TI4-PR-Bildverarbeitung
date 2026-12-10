@@ -217,3 +217,28 @@ def test_feather_without_a_person_shows_only_space():
     space = np.full_like(frame, 7)
     out = composite_space(frame, np.zeros((40, 60), np.uint8), space, feather=1.5)
     assert np.array_equal(out, space)
+
+
+
+# -- #144: the greenscreen's left and right edge set the zoom ---------------------
+import background
+
+def _studio(h=540, w=960, left=200, right=760):
+    """Room (grey) with a green screen from ``left`` to ``right``, a person in front."""
+    frame = np.full((h, w, 3), (90, 95, 100), np.uint8)
+    frame[40:, left:right] = (0, 200, 0)
+    frame[150:, 420:540] = (128, 128, 128)
+    return frame
+
+
+def test_green_span_finds_the_left_and_right_edge_of_the_screen():
+    x0, x1, y0, y1 = background.green_span(_studio())
+    assert abs(x0 - 200) <= 4 and abs(x1 - 760) <= 4
+    assert abs(y0 - 40) <= 4 and y1 >= 535
+
+
+def test_green_span_ignores_a_little_green_and_needs_a_screen():
+    frame = np.full((540, 960, 3), (90, 95, 100), np.uint8)
+    assert background.green_span(frame) is None
+    frame[100:130, 50:80] = (0, 200, 0)                    # small green object only
+    assert background.green_span(frame) is None

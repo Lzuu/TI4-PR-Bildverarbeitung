@@ -32,6 +32,12 @@ SCALE = 1.0               # = HEIGHT / REF_HEIGHT, set at runtime
 ASPECT = 16 / 10          # macOS only; Windows uses the screen's own aspect (CR-08)
 MAX_CANVAS_HEIGHT = 540   # Windows: cap the render height; the suit costs ~ the pixel count (#97, was 720)
 FULLSCREEN = True         # Open the window in fullscreen
+ZOOM_STEPS = (0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.25, 1.5, 2.0)   # Zoom tile (#144): < 1 player smaller
+ZOOM_DEFAULT = 1.0
+ZOOM_GREEN_COLUMN = 0.3          # Greenscreen zoom (#144): a column with this share of green is screen
+ZOOM_GREEN_MIN_WIDTH = 0.2       # The screen must be at least this share of the picture wide
+ZOOM_GREEN_INTERVAL = 1.0        # Seconds between measurements (never during play)
+ZOOM_GREEN_TOLERANCE = 0.02      # Edges must move by this share of the width to change the zoom
 MIRROR = True             # Flip horizontally so moving right moves the hand right
 WINDOW_NAME = "Fruit Ninja CV"
 MAX_FRAME_FAILURES = 60   # Abort only after this many *consecutive* failed reads
