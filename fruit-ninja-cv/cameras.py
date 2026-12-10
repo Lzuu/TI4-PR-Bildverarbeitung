@@ -282,3 +282,15 @@ def load_suit_on(path=config.SETTINGS_FILE):
 
 def save_suit_on(path, on):
     _update_setting(path, "suit_on", bool(on))
+
+
+def load_zoom(path=config.SETTINGS_FILE):
+    """Saved zoom factor (#144); None if never saved or not a sensible number."""
+    value = _load_settings(path).get("zoom")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if 0.1 <= value <= 10 else None
+
+
+def save_zoom(path, zoom):
+    _update_setting(path, "zoom", float(zoom))

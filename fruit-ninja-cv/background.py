@@ -17,6 +17,8 @@ file, but you can drop in any real space photo to override it.
 import logging
 import os
 
+import math
+
 import cv2
 import numpy as np
 
@@ -289,3 +291,30 @@ def load_space(size, path=SPACE_PATH):
         logger.warning("Could not read space backdrop at %s", path)
         return None
     return cv2.resize(img, (width, height))
+
+
+def green_span(frame, column_share=None, min_width=None):
+    """Where the green screen is: ``(x0, x1, y0, y1)`` in ``frame`` pixels, or None (#144).
+
+    Columns with at least ``column_share`` backdrop green belong to the screen; the
+    first and last such column are its left and right edge (a player in front only
+    covers the middle). Rows are taken within that span. Runs on a 320 px wide copy.
+    """
+    column_share = config.ZOOM_GREEN_COLUMN if column_share is None else column_share
+    min_width = config.ZOOM_GREEN_MIN_WIDTH if min_width is None else min_width
+    h, w = frame.shape[:2]
+    f = 320.0 / w
+    small = cv2.resize(frame, (320, max(1, int(round(h * f)))), interpolation=cv2.INTER_AREA)
+    hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
+    green = cv2.inRange(hsv, config.GREEN_LOWER_HSV, config.GREEN_UPPER_HSV) > 0
+    b, g, r = (small[:, :, i].astype(np.int16) for i in range(3))
+    green &= g - np.maximum(b, r) >= config.GREEN_DOMINANCE
+    columns = np.flatnonzero(green.mean(axis=0) >= column_share)
+    if len(columns) == 0 or (columns[-1] + 1 - columns[0]) < min_width * small.shape[1]:
+        return None
+    x0, x1 = int(columns[0]), int(columns[-1]) + 1
+    rows = np.flatnonzero(green[:, x0:x1].mean(axis=1) >= column_share)
+    y0, y1 = (int(rows[0]), int(rows[-1]) + 1) if len(rows) else (0, small.shape[0])
+    # Edge columns of the small copy mix screen and room: round the edges inwards, so
+    # the zoom never shows a strip of the room beside the screen.
+    return (int(math.ceil((x0 + 1) / f)), int((x1 - 1) / f), int(round(y0 / f)), int(round(y1 / f)))

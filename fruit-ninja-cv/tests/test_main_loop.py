@@ -41,8 +41,11 @@ def test_suit_receives_pristine_current_camera_image(monkeypatch, tmp_path):
     monkeypatch.setattr(m.suit,'dress',recording)
     frames=[with_pen(green_frame(),75),with_pen(green_frame(),210)]
     run_loop(monkeypatch,tmp_path,FakeCamera(frames),2,BG_MODE='greenscreen',SUIT_ENABLED=True)
-    assert np.array_equal(seen[0],frames[0])
-    assert np.array_equal(seen[1],frames[1])
+    # #144: the camera picture is zoomed to the greenscreen edges (measured in frame 1)
+    span=m.background.green_span(frames[0])
+    W,H=m.config.WIDTH,m.config.HEIGHT
+    assert np.array_equal(seen[0],m.fit_to_span(frames[0],span,W,H)[0])
+    assert np.array_equal(seen[1],m.fit_to_span(frames[1],span,W,H)[0])
 
 
 # -- CR-09 / CR-10: YOLO in the real loop ------------------------------------
@@ -946,3 +949,58 @@ def test_white_ball_pen_also_uses_the_blue_band(monkeypatch, tmp_path):
         assert abs(s.tip[0] - 300) <= 2 and abs(s.tip[1] - 260) <= 2      # tip = ball centre
         assert abs(s.hilt_top[0] - 300) <= 2 and abs(s.hilt_top[1] - 350) <= 3
         assert s.hilt_bottom[1] >= 425                                    # hilt through the fist
+
+
+
+# -- #144: zoom through the real loop ------------------------------------------
+def test_zoom_click_is_saved_and_shrinks_the_picture(monkeypatch, tmp_path):
+    W, H = m.config.WIDTH, m.config.HEIGHT
+    x, y, bw, bh = m.zoom_button(W, H)
+
+    def clicks(n, mouse):
+        if n == 2:
+            mouse(cv2.EVENT_LBUTTONDOWN, x + 5, y + 5, 0, None)          # minus
+    run_loop(monkeypatch, tmp_path, FakeCamera([green_frame()]), 4, on_frame=clicks,
+             BG_MODE="off")
+    saved = json.loads((tmp_path / "settings.json").read_text())
+    assert saved["zoom"] < 1.0
+
+
+def test_zoomed_out_border_is_never_part_of_the_player(monkeypatch, tmp_path):
+    masks = []
+    original = m.background.composite_space
+
+    def recording(frame, mask, *a, **k):
+        masks.append(mask.copy())
+        return original(frame, mask, *a, **k)
+    monkeypatch.setattr(m.background, "composite_space", recording)
+    (tmp_path / "settings.json").write_text(json.dumps({"zoom": 0.5}))
+    grey = np.full((m.config.HEIGHT, m.config.WIDTH, 3), 128, np.uint8)   # all "player"
+    run_loop(monkeypatch, tmp_path, FakeCamera([grey]), 3, BG_MODE="greenscreen",
+             SUIT_ENABLED=False)
+    assert masks
+    for mask in masks:
+        assert mask[:200].max() == 0 and mask[:, :200].max() == 0        # border: space
+        assert mask[450, 480] > 0                                        # picture: player
+
+
+
+def test_greenscreen_mode_zooms_to_the_edges_of_the_screen(monkeypatch, tmp_path):
+    frames = []
+    original = m.background.composite_space
+
+    def recording(frame, mask, *a, **k):
+        frames.append(frame.copy())
+        return original(frame, mask, *a, **k)
+    monkeypatch.setattr(m.background, "composite_space", recording)
+    W, H = m.config.WIDTH, m.config.HEIGHT
+    room = np.full((H, W, 3), (90, 95, 100), np.uint8)
+    room[:, 200:760] = (0, 200, 0)                                        # green screen
+    room[150:, 420:540] = (128, 128, 128)                                 # player
+    run_loop(monkeypatch, tmp_path, FakeCamera([room]), 3, BG_MODE="greenscreen",
+             SUIT_ENABLED=False)
+    assert frames
+    for frame in frames:
+        for x in (0, W - 1):                                              # no grey room left
+            b, g, r = (int(v) for v in frame[60, x])
+            assert g > 150 and b < 60 and r < 60

@@ -389,3 +389,13 @@ def test_threaded_camera_stops_reading_before_a_switch_releases_it():
     caps[1].steps.release()
     camera.release()
     assert caps[1].released and not caps[1].read_after_release
+
+
+
+def test_zoom_setting_round_trips_and_rejects_nonsense(tmp_path):
+    path = str(tmp_path / "settings.json")
+    assert cameras.load_zoom(path) is None
+    cameras.save_zoom(path, 0.7)
+    assert cameras.load_zoom(path) == 0.7
+    cameras.save_zoom(path, -3)
+    assert cameras.load_zoom(path) is None

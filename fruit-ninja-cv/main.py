@@ -161,6 +161,67 @@ def crop_to_aspect(img, aspect):
     return img[y0:y0 + nh, :]
 
 
+def zoom_view(img, zoom, w, h):
+    """The camera picture (already in canvas aspect) zoomed onto a ``w`` x ``h`` canvas (#144).
+
+    ``zoom`` < 1: the whole picture shrinks to the bottom centre (the player stands on
+    the floor), the border stays black; > 1: the centre is cut out and enlarged.
+    Returns ``(canvas, (x, y, width, height))`` -- the rectangle the picture covers.
+    """
+    if zoom >= 1.0:
+        if zoom > 1.0:
+            ih, iw = img.shape[:2]
+            cw, ch = int(round(iw / zoom)), int(round(ih / zoom))
+            x0, y0 = (iw - cw) // 2, (ih - ch) // 2
+            img = img[y0:y0 + ch, x0:x0 + cw]
+        return cv2.resize(img, (w, h)), (0, 0, w, h)
+    nw, nh = max(1, int(round(w * zoom))), max(1, int(round(h * zoom)))
+    x, y = (w - nw) // 2, h - nh
+    canvas = np.zeros((h, w, 3), np.uint8)
+    canvas[y:y + nh, x:x + nw] = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_AREA)
+    return canvas, (x, y, nw, nh)
+
+
+def fit_to_span(img, span, w, h):
+    """Zoom so that the green screen's left and right edge are the picture edges (#144).
+
+    ``span`` = ``(x0, x1, y0, y1)`` from ``background.green_span``. The crop keeps the
+    canvas aspect, is centred on the screen and never leaves the camera picture.
+    """
+    ih, iw = img.shape[:2]
+    x0, x1, y0, y1 = span
+    cw = max(1.0, float(x1 - x0))
+    ch = cw * h / w
+    if ch > ih:                                   # screen too wide for the aspect
+        ch, cw = float(ih), ih * w / h
+    cw, ch = min(int(round(cw)), iw), min(int(round(ch)), ih)
+    left = int(round((x0 + x1) / 2 - cw / 2))
+    top = int(round((y0 + y1) / 2 - ch / 2))
+    left, top = min(max(left, 0), iw - cw), min(max(top, 0), ih - ch)
+    return cv2.resize(img[top:top + ch, left:left + cw], (w, h)), (0, 0, w, h)
+
+
+def next_zoom(zoom, step):
+    """The next zoom step up (``step`` > 0) or down, clamped to ``config.ZOOM_STEPS``."""
+    steps = config.ZOOM_STEPS
+    if step > 0:
+        bigger = [s for s in steps if s > zoom + 1e-9]
+        return bigger[0] if bigger else steps[-1]
+    smaller = [s for s in steps if s < zoom - 1e-9]
+    return smaller[-1] if smaller else steps[0]
+
+
+def clip_to_view(mask, view):
+    """Nothing outside the camera picture belongs to the player (zoomed out, #144)."""
+    x, y, vw, vh = view
+    h, w = mask.shape[:2]
+    if (x, y, vw, vh) == (0, 0, w, h):
+        return mask
+    clipped = np.zeros_like(mask)
+    clipped[y:y + vh, x:x + vw] = mask[y:y + vh, x:x + vw]
+    return clipped
+
+
 def row_targets(w, h, n, y_frac=0.46, r=None):
     """n evenly spread circles in a horizontal row: list of (cx, cy, r)."""
     r = _s(config.SELECT_RADIUS if r is None else r)
@@ -273,6 +334,20 @@ def guest_target(w, h):
 def camera_button(w, h):
     """Bottom-right counterpart of the pen-colour button."""
     return (w - _s(20) - _s(200), h - _s(70), _s(200), _s(48))
+
+
+def zoom_button(w, h):
+    """Zoom tile directly above the camera button (#144): left half -, right half +."""
+    x, y, bw, bh = camera_button(w, h)
+    return (x, y - _s(58), bw, bh)
+
+
+def handle_zoom_click(click, zoom, w, h):
+    """A click on the zoom tile: left half zooms out, right half in; else unchanged."""
+    x, y, bw, bh = zoom_button(w, h)
+    if not _in_rect(click, (x, y, bw, bh)):
+        return zoom
+    return next_zoom(zoom, -1 if click[0] < x + bw / 2 else +1)
 
 
 def show_camera_button(available):
@@ -426,6 +501,21 @@ def _draw_suit_button(frame, rect, suit_on):
     cv2.rectangle(frame, (x, y), (x + bw, y + bh), (200, 200, 200), 1, cv2.LINE_AA)
     draw_text(frame, "Anzug: An" if suit_on else "Anzug: nur Helm",
               (x + _s(16), y + bh // 2 + _s(7)), scale=0.6)
+
+
+def _draw_zoom_button(frame, rect, zoom, auto=False):
+    x, y, bw, bh = rect
+    cv2.rectangle(frame, (x, y), (x + bw, y + bh), (55, 55, 55), -1, cv2.LINE_AA)
+    cv2.rectangle(frame, (x, y), (x + bw, y + bh), (200, 200, 200), 1, cv2.LINE_AA)
+    if auto:                                     # greenscreen edges set the zoom (#144)
+        draw_text(frame, "Zoom: Greenscreen", (x + bw // 2, y + bh // 2 + _s(7)), scale=0.55,
+                  center=True)
+        return
+    cv2.line(frame, (x + bw // 2, y + _s(8)), (x + bw // 2, y + bh - _s(8)), (120, 120, 120), 1)
+    cy = y + bh // 2 + _s(7)
+    draw_text(frame, "-", (x + _s(16), cy), scale=0.8)
+    draw_text(frame, "+", (x + bw - _s(30), cy), scale=0.8)
+    draw_text(frame, f"Zoom {round(zoom * 100)}%", (x + bw // 2, cy), scale=0.55, center=True)
 
 
 def draw_camera_panel(frame, tiles, indices, current, previews):
@@ -628,6 +718,7 @@ class Frame:
         self.face_checked = False     # a face detection already ran this frame (even if empty)
         self.scan_result = None       # (name, score, box, crop) on the face-scan screen
         self.saber_hands = {}         # gloves the suit draws in THIS frame, never older (#46)
+        self.view = (0, 0, config.WIDTH, config.HEIGHT)   # camera picture on the canvas (#144)
         self.pose_hands = False       # saber_hands come from the pose, no glove drawn (#133)
         self.quit_requested = False
 
@@ -713,6 +804,11 @@ class GameLoop:
         saved_suit = cameras.load_suit_on(config.SETTINGS_FILE)
         self.suit_on = True if saved_suit is None else saved_suit   # False: helmet only (#131)
         logger.info("Suit: %s", "on" if self.suit_on else "helmet only")
+        saved_zoom = cameras.load_zoom(config.SETTINGS_FILE)
+        self.zoom = config.ZOOM_DEFAULT if saved_zoom is None else saved_zoom   # #144
+        self.green_span = None           # (camera, span): greenscreen edges set the zoom (#144)
+        self.green_measured_at = None
+        logger.info("Zoom: %.2f", self.zoom)
         # YOLO loads on first use. In async mode the worker owns both loading and
         # inference; until a fresh result is ready the camera view stays usable.
         self.yolo = ((AsyncSegmenter(worker) if worker else yolo_seg.LazySegmenter())
@@ -769,12 +865,45 @@ class GameLoop:
         f = Frame(dt, now)
         with self.stats.stage("prep"):
             image = crop_to_aspect(image, config.WIDTH / config.HEIGHT)
-            image = cv2.resize(image, (config.WIDTH, config.HEIGHT))
+            span = self._green_span(image, now)
+            if span is not None:                 # greenscreen: its edges are the picture edges
+                image, f.view = fit_to_span(image, span, config.WIDTH, config.HEIGHT)
+            else:
+                image, f.view = zoom_view(image, self.zoom, config.WIDTH, config.HEIGHT)
             if config.MIRROR:
-                image = cv2.flip(image, 1)
+                image = cv2.flip(image, 1)       # the view is centred: mirroring keeps it
             f.frame = image
             f.clean = image.copy()
+            if f.view != (0, 0, config.WIDTH, config.HEIGHT) and self.space_img is not None:
+                f.frame = clip_to_view(np.full(image.shape[:2], 255, np.uint8), f.view)
+                f.frame = np.where(f.frame[:, :, None] > 0, image, self.space_img)
         return f
+
+    def _green_span(self, image, now):
+        """The green screen's edges for the zoom, measured only outside play (#144).
+
+        Measured every ``ZOOM_GREEN_INTERVAL`` s; a new span is taken only when an
+        edge moved by ``ZOOM_GREEN_TOLERANCE`` of the width, so the picture stays still.
+        """
+        if self.bg_mode != background.MODE_GREENSCREEN:
+            return None
+        key = (self.cap.index, image.shape[:2])
+        if self.green_span is not None and self.green_span[0] != key:
+            self.green_span = None               # other camera: measure again
+        due = (self.green_measured_at is None
+               or now - self.green_measured_at >= config.ZOOM_GREEN_INTERVAL)
+        if self.state != STATE_PLAY and (self.green_span is None or due):
+            self.green_measured_at = now
+            span = background.green_span(image)
+            if span is not None:
+                old = None if self.green_span is None else self.green_span[1]
+                limit = config.ZOOM_GREEN_TOLERANCE * image.shape[1]
+                if old is None or abs(span[0] - old[0]) > limit or abs(span[1] - old[1]) > limit:
+                    self.green_span = (key, span)
+                    self.mode_session += 1       # new geometry: pose/YOLO caches do not fit
+                    logger.info("Greenscreen zoom: screen from x=%d to x=%d of %d",
+                                span[0], span[1], image.shape[1])
+        return None if self.green_span is None else self.green_span[1]
 
     def _read_failed(self):
         self.stats.count("read_fail")
@@ -869,6 +998,8 @@ class GameLoop:
                     self.yolo.mark_failed()           # off until chosen again (CR-09)
         elif self.bg_mode == background.MODE_NORMAL and self.reference is not None:
             mask = background.foreground_mask(f.clean, self.reference)
+        if mask is not None:
+            mask = clip_to_view(mask, f.view)
         self.stats.add("segment", time.perf_counter() - t_stage)
         return mask
 
@@ -976,6 +1107,9 @@ class GameLoop:
             _draw_background_button(f.frame, background_button(w, h), self.bg_mode)
             if config.SUIT_ENABLED:
                 _draw_suit_button(f.frame, suit_button(w, h), self.suit_on)
+            _draw_zoom_button(f.frame, zoom_button(w, h), self.zoom,
+                              auto=self.green_span is not None
+                              and self.bg_mode == background.MODE_GREENSCREEN)
         if show_camera_button(available):
             _draw_camera_button(f.frame, cbtn, self.cap.index, self.camera_open)
         if self.camera_open:
@@ -998,6 +1132,13 @@ class GameLoop:
             if new_mode != self.bg_mode:          # click cycled the background mode
                 self._set_background_mode(new_mode)
                 self.settings_open = False
+                self.dwell.reset()
+                self.click = None
+        auto_zoom = self.green_span is not None and self.bg_mode == background.MODE_GREENSCREEN
+        if self.click is not None and not self.settings_open and not auto_zoom:
+            zoom = handle_zoom_click(self.click, self.zoom, w, h)
+            if zoom != self.zoom:                 # click changed the zoom
+                self._set_zoom(zoom)
                 self.dwell.reset()
                 self.click = None
         if self.click is not None and config.SUIT_ENABLED and not self.settings_open:
@@ -1028,6 +1169,16 @@ class GameLoop:
             self.hint_text, self.hint_until = PEN_HINT, time.time() + 3.0
         cameras.save_background_mode(config.SETTINGS_FILE, self.bg_mode)
         logger.info("Background mode set to %s (mouse)", self.bg_mode)
+
+    def _set_zoom(self, zoom):
+        """New picture geometry: the reference and pose/YOLO caches no longer fit (#144)."""
+        self.zoom = zoom
+        self.mode_session += 1
+        if self.reference is not None:
+            self.reference = None
+            logger.info("Zoom changed -- space background off until 'b' is pressed again")
+        cameras.save_zoom(config.SETTINGS_FILE, self.zoom)
+        logger.info("Zoom set to %.2f (mouse)", self.zoom)
 
     def _set_suit(self, suit_on):
         self.suit_on = suit_on
