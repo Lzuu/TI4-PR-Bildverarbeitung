@@ -136,6 +136,11 @@ class FrameStats:
             "maxima": dict(self._maxima),
         }
         self.last_summary = summary
+        if self._stages.get('face'):
+            summary['face'] = {
+                'fraction': len(self._stages['face']) / len(self._frames),
+                'ms_per_frame': sum(self._stages['face']) / len(self._frames),
+            }
         self._report(summary)
         self._reset_window(now)
         return summary
@@ -148,6 +153,9 @@ class FrameStats:
                                for k, v in sorted(s["stages"].items()))
             extra = "".join(f", {k}={v}" for k, v in sorted(s["counters"].items()))
             extra += "".join(f", max {k}={v:.0f}" for k, v in sorted(s["maxima"].items()))
+            if 'face' in s:
+                extra += (f", face/frame={s['face']['ms_per_frame']:.2f}ms"
+                          f" ({s['face']['fraction']:.0%})")
             self._log("Perf %.1f fps (%d frames), frame %.1f/%.1f ms median/P95 | %s%s",
                       s["fps"], s["frames"], s["frame_ms"]["median"], s["frame_ms"]["p95"],
                       stages, extra)
@@ -182,6 +190,9 @@ class FrameStats:
             return []
         lines = [f"{s['fps']:.1f} FPS  Frame {s['frame_ms']['median']:.0f}/"
                  f"{s['frame_ms']['p95']:.0f} ms (Median/P95)"]
+        if 'face' in s:
+            lines.append(f"Face/frame: {s['face']['ms_per_frame']:.1f} ms"
+                         f" ({s['face']['fraction']:.0%})")
         # Keep the suit group together and within the 12-line HUD, even when
         # many inference/other stages are more expensive than its substeps.
         priority = [name for name in ('suit',) + SUIT_STAGES if name in s['stages']]

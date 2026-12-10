@@ -79,6 +79,25 @@ Kamera ─► main (Loop, States, Input)
   Gelenkübergänge und Ebenen bleiben #109–111. Vergleiche, aktualisierte visuell
   geprüfte Bildreferenzen und Messwerte: `docs/body-fit-108/`. Keine neue
   Abhängigkeit; echte Webcam-Abnahme der Passform steht noch aus.
+- **Gesichtserkennung begrenzen und sichtbar messen (#115).** Die bisherige
+  PERF-12-Abkürzung erkannte bei fehlenden Augenpunkten oder fehlendem Kopf in
+  jedem Frame statt jedem dritten. Der Anzug taktet YuNet nun unabhängig von
+  diesen Qualitätsmerkmalen; Quellwechsel (Kamera, Modussitzung, Bildgröße) lösen
+  sofort eine neue Erkennung aus. Gesichtsscans für die Spieleridentifikation
+  behalten ihre eigene Frequenz und werden weiterhin mit Anzug/Schwert geteilt.
+  Auf ausgelassenen Frames bleibt die Messung leer: der Renderer folgt aktuellen
+  Posepunkten oder seiner begrenzten Haltephase, keine alte Box wird als neue
+  Messung eingespeist. Zähler unterscheiden fehlende Augen, fehlenden Kopf,
+  periodische Suche und ausgelassene/geteilte Erkennungen. Perf-Log und Overlay
+  zeigen zusätzlich die tatsächliche Quote und gesamte face-Zeit pro Spielframe.
+  Offline-Vergleich mit echtem YuNet und konkurrierender BlazePose-Inferenz:
+  vier Threads 7,40 ms mittlere Suchzeit, bei jedem dritten Frame 2,47 ms/Frame;
+  ein/zwei Threads waren hier nicht schneller. Deshalb bleibt das bestehende
+  globale OpenCV-Limit 4, statt ohne Beleg die Pose zu verlangsamen. Zahlen und
+  Reproduktion in `fruit-ninja-cv/docs/face-detection-115/`; kein Nachweis der
+  Live-Ziele am Demo-Laptop. Bei fehlender Pose ist die Neuverankerung um bis zu
+  zwei Kameraframes verzögert; längere Verluste werden nicht durch endloses Halten
+  versteckt. Live-Prüfung bei schneller Kopfbewegung und niedriger Bildrate nötig.
 - **Power-ups durch Kreisgesten (#34).** `circle_gesture.py` analysiert ausschließlich
   aktuelle kamerabasierte Stiftmessungen mit Aufnahmezeitstempeln. Ein begrenzter
   Puffer, zeitabhängige Glättung (12 ms), Größen-/Zeitgrenzen, Kreisschluss,
@@ -1048,7 +1067,6 @@ Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.
 | 5 Kamerakoordinaten auf das Spielfeld übertragen | erfüllt | Kamerabild wird auf den Canvas zugeschnitten, skaliert und gespiegelt; Stiftpunkt in Canvas-Koordinaten |
 | 5 Schnittbahn trifft Frucht | erfüllt | Abstand Fruchtmitte zu Klingensegment (`utils.point_segment_distance`) |
 | 5 Punkte, optional Bomben und Leben | erfüllt | Punkte, Kombos, Bomben, 3 Leben, Bestenliste |
-| 6 Netzwerk: gegen einen zweiten Spieler | fehlt | Kein Netzwerkcode, Architektur offen |
 | Echtzeit: geringe Verzögerung | teilweise | Rechenzeit gemessen (#54); die Verzögerung Kamera → Bildschirm ist nicht gemessen |
 | Robustheit ohne aufwendige Kalibrierung | erfüllt | feste Farbbereiche, keine Kalibrierung; der Modus „Normal“ braucht ein Referenzbild (Taste `b`) |
 | Schnittspur anzeigen | erfüllt | `Blade.draw`, Lichtschwert |
@@ -1058,8 +1076,9 @@ Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.
 | Architekturentscheidungen in `Architektur.md` | erfüllt | diese Datei |
 | Logfiles zum Debuggen | erfüllt | `logging_config.py`, `logs/fruit-ninja.log` |
 
-Offen sind damit vor allem **Netzwerk (6)**, **Schnittgeste (4)** und **Glättung/
-Überbrückung im Tracking (3)**; dafür gibt es noch keine Issues. Außerhalb der
+Offen sind damit vor allem **Schnittgeste (4)** und **Glättung/Überbrückung im
+Tracking (3)**; dafür gibt es noch keine Issues. Die frühere Teilaufgabe 6
+(Netzwerk, gegen einen zweiten Spieler) wurde gestrichen (#128). Außerhalb der
 Aufgabenstellung: Ton läuft unter Windows (`winsound`) und macOS (`afplay`).
 
 ## Bewusste Nicht-Ziele
