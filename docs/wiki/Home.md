@@ -50,9 +50,8 @@ echtem Gesicht im Helm und schwingt ein Lichtschwert.
 ## Stand der Aufgabenstellung
 
 Umgesetzt sind Bilderfassung, Stifterkennung und -verfolgung, Schnittgeste
-(Challenge-Modus), das Spiel selbst, Schnittspur und Debug-Maske. **Nicht umgesetzt**
-ist der Netzwerkmodus (Teilaufgabe 6, „gegen einen zweiten Spieler“); im Code gibt es
-keinen Netzwerkcode. Die ausführliche Gegenüberstellung steht in `Architektur.md`
+(Challenge-Modus), das Spiel selbst, Schnittspur und Debug-Maske. Der frühere
+Netzwerkmodus (Teilaufgabe 6) wurde gestrichen (#128). Die ausführliche Gegenüberstellung steht in `Architektur.md`
 unter „Abgleich mit der Aufgabenstellung“ (Stand 12.11.2026, teils überholt).
 
 > Hinweis zur Pflege: Dieses Wiki beschreibt den Stand zum Zeitpunkt der Erstellung.
