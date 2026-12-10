@@ -58,7 +58,10 @@ den Raumanzug an (siehe [Architektur-Überblick](Architektur-Ueberblick)).
 
 ## Stiftfarben
 
-`colors.py` kennt drei feste HSV-Bereiche: **Pink** (Standard), **Gelb** und **Grün**.
+`colors.py` kennt vier feste HSV-Bereiche: **Pink** (Standard), **Gelb**, **Grün** und
+**Weiß**. Weiß ist für eine weiße Kugel als Stiftspitze gedacht: Es zählt nur ein runder
+Fleck in Kugelgröße. Ein blaues Band am Stift (optional) trennt beim Lichtschwert Klinge
+und Griff.
 Es gibt keine Kalibrierung. Die Farbe wird im Menü hinter dem Button „Stiftfarbe“
 geändert (Mausklick öffnet die Auswahl). Bei Greenscreen ist Grün nicht erlaubt; das
 Spiel schaltet dann automatisch auf eine andere Farbe um.

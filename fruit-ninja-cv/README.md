@@ -65,8 +65,12 @@ Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
 - 🖥️ **Fullscreen & responsive:** startet im Vollbild; Layout **und Physik**
   skalieren mit der Bildschirmauflösung (kein grauer Rand).
 - 🖱️ **Stiftfarbe als Einstellung:** hinter einem **„Stiftfarbe"-Button** im Menü —
-  erst per **Maus-Klick** öffnen, dann Farbe (Pink/Gelb/Grün) wählen. Nur nötig,
+  erst per **Maus-Klick** öffnen, dann Farbe (Pink/Gelb/Grün/Weiß) wählen. Nur nötig,
   wenn man die Farbe wirklich ändern will.
+- ⚪ **Weiße Kugel als Spitze:** bei „Weiß“ zählt nur ein runder Fleck in Kugelgröße;
+  Wand, Shirt oder Lampe werden nicht erkannt.
+- 🔵 **Blaues Band am Stift (optional):** dort endet die Lichtschwertklinge, der Griff
+  beginnt am Band und reicht durch die Faust.
 - 🕹️ **VR-Auswahl per Dwell:** Stift 3 s in einen Kreis halten → Ladering füllt
   sich → bestätigt (Start, Schwierigkeit, Game-Over-Felder – ohne Tastatur).
 - ❤️ **Herz-Icon (Sprite)** als Lebensanzeige – gerenderte Herzkurve mit Verlauf
@@ -86,7 +90,7 @@ Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
 ## Bildverarbeitungs-Pipeline (das Lehrreiche daran)
 1. **Capture & Preprocessing** — Frame holen, auf feste Größe skalieren, spiegeln.
 2. **Farb-Segmentierung** — BGR → HSV, `cv2.inRange` mit festen Farbbereichen
-   (Pink/Gelb/Grün, siehe `colors.py`), Morphologie (Open/Close) gegen Rauschen.
+   (Pink/Gelb/Grün/Weiß, siehe `colors.py`), Morphologie (Open/Close) gegen Rauschen.
 3. **Tracking** — größte Kontur (`findContours`), Schwerpunkt via `cv2.moments`.
 4. **Physik** — Früchte als Projektile (Wurf von unten, Schwerkraft, Parabel).
 5. **Kollision** — Abstand Frucht-Mittelpunkt ↔ Klingen-Segment (Linie-Kreis).
@@ -313,7 +317,7 @@ Stiftfarben in `colors.py`; schwierigkeitsabhängiges **Tempo** in `difficulty.p
 |-------|--------|
 | `main.py` | Game-Loop, States (FaceScan/NameEntry/Menu/Difficulty/Play/GameOver), Dwell-Auswahl |
 | `config.py` | Gemeinsame Konstanten (Kamera, Dwell, Kombos, Highscore) |
-| `colors.py` | Feste Stiftfarben Pink/Gelb/Grün (HSV + UI-Farbe) |
+| `colors.py` | Feste Stiftfarben Pink/Gelb/Grün/Weiß (HSV + UI-Farbe) |
 | `difficulty.py` | Schwierigkeitsgrade (Tempo; immer 3 Leben) |
 | `dwell.py` | VR-Dwell-Auswahl (3 s Halten → bestätigt) |
 | `marker_tracker.py` | Farb-Segmentierung (eine/mehrere Farben), Tracking |

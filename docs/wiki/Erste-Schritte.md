@@ -7,7 +7,7 @@
 - Eine **USB-Webcam**. Auf dem Entwicklungs-Laptop (Windows) ist es eine ELP-USB-Kamera
   an Index 2; mit dem MSMF-Backend läuft sie in 1080p MJPG mit 30 fps (720p liefert nur
   9 fps).
-- Ein **farbiger Stift** (Pink ist Standard, Gelb und Grün gehen auch), am besten vor
+- Ein **farbiger Stift** (Pink ist Standard, Gelb, Grün und eine weiße Kugel gehen auch), am besten vor
   einer hellen Wand.
 
 ## Installation
