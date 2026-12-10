@@ -7,7 +7,7 @@ Projekt im Modul **Bildverarbeitung** (TI, Semester 4 – HS Albstadt-Sigmaringe
 
 ## Projektbeschreibung
 Ein **Fruit-Ninja-Klon**, der mit einem **farbigen Stift als Schwert** (Pink/Gelb/
-Grün) vor einer Webcam gesteuert wird – ohne Maus, Tastatur oder Touch. Früchte
+Grün oder eine weiße Kugel als Spitze) vor einer Webcam gesteuert wird – ohne Maus, Tastatur oder Touch. Früchte
 werden von unten ins Bild geworfen (Wurf-Physik) und fliegen im Bogen auf; der/die
 Spieler:in zerschneidet sie, indem der Stift die Frucht **berührt**. Der Stift wird
 live per **OpenCV** anhand seiner Farbe aus dem Kamerabild erkannt und verfolgt.
