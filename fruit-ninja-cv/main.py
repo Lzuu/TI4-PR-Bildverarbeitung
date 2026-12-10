@@ -1176,7 +1176,7 @@ class GameLoop:
         game = self.game
         self.blade.add(f.point)
         self.motion.add(f.point, f.now)           # f.now: time right after the frame was read
-        game.observe_pen(f.point, f.now, source=(self.cap.index, self.pen_color.name))
+        game.tick_powerups(f.now)
         game.update(self.blade, f.dt, self.motion)    # seconds, not frames (#42, PERF-01)
         game.draw(f.frame)
         self.blade.draw(f.frame, config.SABER_COLOR if config.SABER_ENABLED else None)
