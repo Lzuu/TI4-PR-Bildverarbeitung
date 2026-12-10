@@ -251,8 +251,8 @@ def test_face_scan_detects_once_per_frame_and_shares_the_box(monkeypatch, tmp_pa
 def test_menu_detects_once_per_frame_without_recognition(monkeypatch, tmp_path):
     ident, faces = _scan_loop(monkeypatch, tmp_path, m.STATE_MENU)
     assert ident.scan_calls == 0                     # no full recognition outside FACE_SCAN
-    assert ident.box_calls == 4                      # suit and saber share one detection
-    assert faces == [CountingIdentifier.BOX] * 4
+    assert ident.box_calls == 2                      # frames 1/4; suit and saber share it
+    assert faces == [CountingIdentifier.BOX, None, None, CountingIdentifier.BOX]
 
 
 def test_no_face_found_is_not_searched_again_for_the_saber(monkeypatch, tmp_path):
@@ -262,7 +262,7 @@ def test_no_face_found_is_not_searched_again_for_the_saber(monkeypatch, tmp_path
     monkeypatch.setattr(m, "initial_state", lambda identifier: m.STATE_MENU)
     run_loop(monkeypatch, tmp_path, FakeCamera([with_pen(green_frame(), 200)]), 3,
              identifier=ident, BG_MODE="greenscreen", SUIT_ENABLED=True, SABER_ENABLED=True)
-    assert ident.box_calls == 3                      # one try per frame, not two
+    assert ident.box_calls == 1                      # no fallback retry for the saber
 
 
 # -- PERF-12 (#59): while the pose tracks the eyes, detect the face every 3rd frame
@@ -294,10 +294,32 @@ def test_tracked_eyes_need_a_face_detection_only_every_third_frame(monkeypatch, 
     assert faces[1] is None                          # the renderer follows the eyes instead
 
 
-def test_without_tracked_eyes_the_face_is_detected_every_frame(monkeypatch, tmp_path):
+def test_without_tracked_eyes_face_detection_is_still_bounded(monkeypatch, tmp_path):
     ident, faces = _pose_loop(monkeypatch, tmp_path, _eye_pose(eyes=False), 6)
-    assert ident.box_calls == 6
-    assert faces == [CountingIdentifier.BOX] * 6
+    assert ident.box_calls == 2
+    assert faces[0] == faces[3] == CountingIdentifier.BOX
+    assert faces[1] is None
+
+
+def test_no_head_and_no_detection_result_do_not_disable_throttle(monkeypatch, tmp_path):
+    monkeypatch.setattr(m, 'initial_state', lambda identifier: m.STATE_MENU)
+    ident = CountingIdentifier()
+    ident.largest_face_box = lambda *a: setattr(ident, 'box_calls', ident.box_calls + 1)
+    run_loop(monkeypatch, tmp_path, FakeCamera([with_pen(green_frame(), 200)]), 30,
+             identifier=ident, BG_MODE='greenscreen', SUIT_ENABLED=True, SABER_ENABLED=True,
+             frame_interval=1/30)
+    assert ident.box_calls == 10
+
+
+def test_intermittent_eye_loss_does_not_restart_detection_cadence(monkeypatch, tmp_path):
+    import pose_tracking
+    count = [0]
+    def pose_update(self, *a, **k):
+        count[0] += 1
+        return _eye_pose(eyes=count[0] % 2 == 0)
+    monkeypatch.setattr(pose_tracking.PoseTracker, 'update', pose_update)
+    ident, _ = _pose_loop(monkeypatch, tmp_path, _eye_pose(), 30, frame_interval=1/30)
+    assert ident.box_calls == 10
 
 
 def test_skipped_detection_still_keeps_the_face_out_of_the_hand_search(monkeypatch, tmp_path):

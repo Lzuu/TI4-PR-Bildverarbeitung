@@ -54,6 +54,17 @@ def test_no_summary_before_interval():
         assert _frame(stats, clock, [("read", 0.03)]) is None
 
 
+def test_face_cost_is_amortized_over_all_frames_not_only_detections():
+    clock = Clock()
+    stats = perf.FrameStats(interval=.33, clock=clock, log=None)
+    for i in range(9):
+        stages = [('face', .012)] if i % 3 == 0 else []
+        summary = _frame(stats, clock, stages, gap=.034)
+    assert summary['face']['fraction'] == pytest.approx(1/3)
+    assert summary['face']['ms_per_frame'] == pytest.approx(4)
+    assert any('Face/frame: 4.0 ms (33%' in line for line in stats.overlay_lines())
+
+
 def test_stage_only_counted_in_frames_where_it_ran():
     # e.g. YOLO inference runs only every Nth frame: its stats must not be
     # diluted by the cache frames (#42, PERF-08)

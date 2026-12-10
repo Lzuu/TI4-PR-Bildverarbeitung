@@ -1,0 +1,65 @@
+{
+  "opencv": "4.13.0",
+  "trials": 60,
+  "canvas": [
+    810,
+    540
+  ],
+  "results": [
+    {
+      "threads": 1,
+      "concurrent_pose": false,
+      "pose_calls": 0,
+      "face_ms_mean": 6.564930000004665,
+      "face_ms_median": 6.440300000008392,
+      "face_ms_p95": 7.592430000005379,
+      "every_third_frame_ms": 2.188310000001555
+    },
+    {
+      "threads": 1,
+      "concurrent_pose": true,
+      "pose_calls": 6,
+      "face_ms_mean": 8.681264999994672,
+      "face_ms_median": 9.070600000029572,
+      "face_ms_p95": 9.797784999980763,
+      "every_third_frame_ms": 2.893754999998224
+    },
+    {
+      "threads": 2,
+      "concurrent_pose": false,
+      "pose_calls": 0,
+      "face_ms_mean": 8.350403333331732,
+      "face_ms_median": 8.03709999999569,
+      "face_ms_p95": 9.94670000002884,
+      "every_third_frame_ms": 2.783467777777244
+    },
+    {
+      "threads": 2,
+      "concurrent_pose": true,
+      "pose_calls": 7,
+      "face_ms_mean": 8.5891450000067,
+      "face_ms_median": 8.481900000020914,
+      "face_ms_p95": 9.7367800000427,
+      "every_third_frame_ms": 2.8630483333355667
+    },
+    {
+      "threads": 4,
+      "concurrent_pose": false,
+      "pose_calls": 0,
+      "face_ms_mean": 6.727953333332455,
+      "face_ms_median": 6.663200000019742,
+      "face_ms_p95": 7.6691799999537125,
+      "every_third_frame_ms": 2.2426511111108183
+    },
+    {
+      "threads": 4,
+      "concurrent_pose": true,
+      "pose_calls": 7,
+      "face_ms_mean": 7.403516666669437,
+      "face_ms_median": 7.468650000021171,
+      "face_ms_p95": 8.666215000002353,
+      "every_third_frame_ms": 2.4678388888898124
+    }
+  ],
+  "limitations": "Offline NASA portrait, saturated pose worker; not a live laptop acceptance test."
+}

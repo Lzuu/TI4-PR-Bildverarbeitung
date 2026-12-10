@@ -697,7 +697,8 @@ class GameLoop:
         # (then step out during the countdown) to grab a clean empty background.
         self.space_img = background.load_space((config.WIDTH, config.HEIGHT))
         self.suit_renderer = SuitRenderer() if config.SUIT_ENABLED else None
-        self.face_skips = 0           # frames without a face detection while the eyes are tracked
+        self.face_skips = 0
+        self.face_source = None
         self.pose_tracker = ((pose_tracking.PoseTracker(AsyncPoseInfer(worker)) if worker else
                               pose_tracking.create_tracker()) if config.SUIT_ENABLED else None)
         self.saber = lightsaber.SaberTracker()
@@ -897,19 +898,36 @@ class GameLoop:
         f.saber_hands = lightsaber.glove_grips(self.suit_renderer.last_parts)
 
     def _detect_face_for_suit(self, f, pose):
-        """Place the helmet at the face -- detection only, ~3 ms, not in every frame (#59).
+        """Bound YuNet calls even when eyes/head disappear (#115).
 
-        While the pose tracks both eyes and the renderer still holds a head, it derives
-        the head box from the eyes (calibrated by the last detection), so the face is
-        detected only every ``FACE_DETECT_EVERY`` frames; otherwise in every frame.
+        Fresh pose points move the helmet between detections. No cached image or
+        old detection is submitted as a new measurement. Missing tracking must not
+        turn an expensive fallback into an unbounded per-frame search.
         """
+        every = max(1, int(config.FACE_DETECT_EVERY))
+        source = (self.cap.index, self.mode_session, f.clean.shape)
+        changed = source != self.face_source
+        if changed:
+            self.face_source = source
+            self.face_skips = every - 1  # acquire immediately from a new source
         if f.face_checked or self.identifier is None:
+            if f.face_checked:
+                self.face_skips = 0
+                self.stats.count("face_suit_shared")
             return
+        self.stats.count("face_suit_frames")
         eyes = pose is not None and pose.valid(2) and pose.valid(5)
-        if (eyes and self.suit_renderer.head is not None
-                and self.face_skips < config.FACE_DETECT_EVERY - 1):
+        head = not changed and self.suit_renderer.head is not None
+        if not eyes:
+            self.stats.count("face_eyes_invalid")
+        if not head:
+            self.stats.count("face_head_missing")
+        if self.face_skips < every - 1:
             self.face_skips += 1
+            self.stats.count("face_suit_skipped")
         else:
+            reason = "no_head" if not head else "eyes_invalid" if not eyes else "periodic"
+            self.stats.count("face_due_" + reason)
             with self.stats.stage("face"):
                 f.face_box = self.identifier.largest_face_box(f.clean,
                                                               config.SUIT_FACE_DETECT_WIDTH)
