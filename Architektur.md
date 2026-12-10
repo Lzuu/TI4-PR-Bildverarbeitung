@@ -896,6 +896,20 @@ Kamera ─► main (Loop, States, Input)
   zwischen zwei Gesichtserkennungen hält (#59). Beim Umschalten wird der Renderer
   zurückgesetzt und der Schwert-Tracker bekommt eine neue Quelle, damit keine
   Passform oder Griffposition aus dem anderen Modus übrig bleibt.
+- **Schnittgeste: nur ein schneller Wisch schneidet (Teilaufgabe 4, #135).** Vorher schnitt jede
+  Berührung. Jetzt zählt ein Treffer von Frucht, Bombe oder Power-up nur, wenn die aktuelle
+  Stiftbewegung mindestens `SLICE_MIN_SPEED` (0,8 Spielfeldbreiten/s) hat. Das Tempo misst derselbe
+  `motion.StrokeTracker` wie in der Challenge (zeitbasiert, unabhängig von Auflösung und Bildrate);
+  die Trefferfläche bleibt die Strecke zwischen zwei Bildern, damit schnelle Wische nicht durch die
+  Frucht springen. Direction-Früchte behalten ihre eigene Regel (`CUT_MIN_SPEED` und Richtung).
+  - **Grenzwert.** Aus der Challenge-Messung am Demo-Laptop: langsame Berührung 0,65, langsamster
+    echter Schnitt 1,35. 0,8 liegt dazwischen, etwas nachsichtiger als bei den Richtungsfrüchten.
+    Das ist ein Startwert; ein Versuch am Gerät mit dem klassischen Spiel steht aus.
+  - **Niedrige Bildrate.** Die Zeitlücke, nach der die Bahn neu beginnt (`CUT_MAX_GAP`, 0,3 s),
+    wächst mit dem typischen Bildabstand (`FramePace`). Ohne das wäre unter etwa 3 FPS nie eine
+    Bewegung gemessen und nichts schneidbar gewesen (vgl. #88).
+  - **Ohne Messung kein Schnitt.** Nach einem Tracking-Aussetzer braucht es zwei neue Positionen.
+
 - **Schwertgriff an der Pose-Hand (#133).** Ohne gezeichneten Handschuh (Anzug aus, „nur
   Helm“) kommt der Griff aus der BlazePose statt aus der Hautfarbe: `lightsaber.pose_grips`
   nimmt wie MediaPipe Holistic den mittleren Knöchel `(2·Zeigefinger + kleiner Finger)/3`
@@ -1097,10 +1111,10 @@ Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.
 | 2 Position der Stiftspitze | erfüllt | `MarkerTracker._tip`, `PEN_POINT = "tip"` |
 | 2 Zuverlässig bei wechselndem Licht und unruhigem Hintergrund | teilweise | feste Farbbereiche, nur mit synthetischen Bildern getestet; stiftfarbene Gegenstände stören (#71) |
 | 3 Position über mehrere Bilder verfolgen | erfüllt | `blade.py` (Spur der letzten Punkte) |
-| 3 Bewegungsbahn, Richtung, Geschwindigkeit | teilweise | Bahn und Richtung werden genutzt; die Geschwindigkeit wird vom klassischen Spiel nicht ausgewertet (`Blade.speed` wurde als ungenutzt entfernt, #72) |
+| 3 Bewegungsbahn, Richtung, Geschwindigkeit | erfüllt | `motion.StrokeTracker`: Bahn, Richtung und Tempo, im klassischen Spiel und in der Challenge (#135) |
 | 3 Messrauschen glätten, Aussetzer überbrücken | fehlt | Die Stiftposition wird ungeglättet übernommen; bei einem Aussetzer endet die Spur sofort (bewusst seit CR-01, damit kein Schnitt aus alter Position entsteht) |
-| 4 Schnelle Wischbewegung als Schnitt erkennen | fehlt | Jede Berührung schneidet, es gibt keine Mindestgeschwindigkeit |
-| 4 Langsame oder ruhende Bewegung nicht werten | fehlt | Ein ruhender Stift auf einer Frucht schneidet (`Game._handle_slicing`) |
+| 4 Schnelle Wischbewegung als Schnitt erkennen | erfüllt | nur ein Wisch ab `SLICE_MIN_SPEED` schneidet (#135) |
+| 4 Langsame oder ruhende Bewegung nicht werten | erfüllt | `Game._is_swipe`, `tests/test_swipe.py` (#135) |
 | 5 Fruit-Ninja-Variante | erfüllt | `game.py`, `fruit.py` |
 | 5 Kamerakoordinaten auf das Spielfeld übertragen | erfüllt | Kamerabild wird auf den Canvas zugeschnitten, skaliert und gespiegelt; Stiftpunkt in Canvas-Koordinaten |
 | 5 Schnittbahn trifft Frucht | erfüllt | Abstand Fruchtmitte zu Klingensegment (`utils.point_segment_distance`) |
@@ -1114,7 +1128,7 @@ Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.
 | Architekturentscheidungen in `Architektur.md` | erfüllt | diese Datei |
 | Logfiles zum Debuggen | erfüllt | `logging_config.py`, `logs/fruit-ninja.log` |
 
-Offen sind damit vor allem **Schnittgeste (4)** und **Glättung/Überbrückung im
+Offen ist damit vor allem **Glättung/Überbrückung im
 Tracking (3)**; dafür gibt es noch keine Issues. Die frühere Teilaufgabe 6
 (Netzwerk, gegen einen zweiten Spieler) wurde gestrichen (#128). Außerhalb der
 Aufgabenstellung: Ton läuft unter Windows (`winsound`) und macOS (`afplay`).

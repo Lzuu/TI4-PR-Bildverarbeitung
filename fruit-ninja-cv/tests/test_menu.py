@@ -138,3 +138,14 @@ def test_dim_darkens_like_a_black_overlay(alpha):
     expected = cv2.addWeighted(overlay, alpha, frame, 1 - alpha, 0)
     m._dim(frame, alpha)
     assert np.array_equal(frame, expected)
+
+
+# -- #135: players are told that touching is not enough ------------------------
+def test_difficulty_screen_explains_the_swipe(monkeypatch):
+    texts = []
+    monkeypatch.setattr(m, "draw_text", lambda frame, text, *a, **k: texts.append(text))
+    frame = np.zeros((config.HEIGHT, config.WIDTH, 3), np.uint8)
+    m.draw_difficulty_screen(frame, m.row_targets(config.WIDTH, config.HEIGHT, 3),
+                             m.quit_target(config.WIDTH, config.HEIGHT), None, 0.0, None,
+                             (255, 0, 255))
+    assert m.SWIPE_HINT in texts

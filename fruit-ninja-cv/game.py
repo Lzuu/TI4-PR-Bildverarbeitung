@@ -32,6 +32,7 @@ class Game:
         self.sounds = sounds or NullSound()
         self.rng = rng
         self.time_scale = 1.0
+        self._motion = None
         self.reset()
 
     def reset(self):
@@ -54,7 +55,8 @@ class Game:
     def update(self, blade, dt=1.0 / config.REF_FPS, motion=None):
         """One camera frame: cut with the current blade, then advance ``dt`` seconds.
 
-        ``motion`` (a ``motion.StrokeTracker``) is only used by the challenge mode.
+        ``motion`` (a ``motion.StrokeTracker``) measures how fast the pen moves: only a
+        swipe cuts (Teilaufgabe 4). Without it nothing is cut.
 
         Cutting uses the positions the player saw; afterwards the fruits move
         and new ones are thrown, each already advanced by the part of ``dt``
@@ -66,6 +68,7 @@ class Game:
         effect_scale = config.POWERUP_SLOW_SCALE if self.powerups.active == SLOW else 1.0
         game_dt = real_dt * self.time_scale * effect_scale
 
+        self._motion = motion
         sliced = self._handle_slicing(blade)
         if self.game_over:                    # a bomb ended the run: nothing moves any more (#64)
             return
@@ -143,19 +146,21 @@ class Game:
             return PowerFruit(self.width, self.height, self.rng.choice(KINDS), self.difficulty, self.rng)
         return Fruit(self.width, self.height, self.difficulty, self.rng)
 
+    def _is_swipe(self):
+        """Whether the pen currently moves fast enough to cut. Resting or slow moves do not."""
+        stroke = self._motion.stroke() if self._motion is not None else None
+        return stroke is not None and stroke.speed >= config.SLICE_MIN_SPEED
+
     def _handle_slicing(self, blade):
-        """Slice fruits the marker touches. Returns the number of fruits cut."""
-        cur = blade.current_point()
-        if cur is None:
+        """Slice fruits a swipe passes through. Returns the number of fruits cut."""
+        seg = blade.segment()                    # the path between two frames, so a fast
+        if seg is None or not self._is_swipe():  # move cannot jump over a fruit
             return 0
-        seg = blade.segment()
-        # Check the swipe segment if we have one (so fast passes still register),
-        # otherwise fall back to the single current point (a resting touch).
-        prev = seg[0] if seg is not None else cur
+        prev, cur = seg
         cut_angle = blade.angle()
         sliced = 0
         for fruit in self.fruits:
-            if fruit.sliced or not self._touch_cuttable(fruit):
+            if fruit.sliced or not self._swipe_cuttable(fruit):
                 continue
             if point_segment_distance(fruit.center, prev, cur) <= fruit.radius:
                 fruit.slice(cut_angle)
@@ -181,8 +186,8 @@ class Game:
                 self.sounds.play("slice")
         return sliced
 
-    def _touch_cuttable(self, fruit):
-        """Whether a touch of the blade cuts ``fruit`` (not for direction fruits)."""
+    def _swipe_cuttable(self, fruit):
+        """Whether any swipe cuts ``fruit`` (direction fruits need the right direction)."""
         return True
 
     # -- combos -------------------------------------------------------------
