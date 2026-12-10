@@ -64,6 +64,7 @@ class Pose:
     points: np.ndarray
     confidence: np.ndarray
     shown: np.ndarray = None
+    stale: np.ndarray = None     # joints optical flow lost: shown at their old place (#133)
 
     def valid(self, index, threshold=None):
         if threshold is None and self.shown is not None:
@@ -79,7 +80,8 @@ class Pose:
 
     def copy(self):
         shown = None if self.shown is None else self.shown.copy()
-        return Pose(self.points.copy(), self.confidence.copy(), shown)
+        stale = None if self.stale is None else self.stale.copy()
+        return Pose(self.points.copy(), self.confidence.copy(), shown, stale)
 
 
 def crop_transform(bbox, size=256, margin=1.15):
@@ -355,6 +357,7 @@ class PoseTracker:
         pose.points = self.filter(pose.points, now, scale, restart).astype(np.float32)
         pose.confidence = visibility.astype(np.float32)
         pose.shown = valid
+        pose.stale = None if self._lost is None else np.isfinite(self._lost)
         self._shown, self._visibility, self._out_time = valid, visibility, now
         return pose
 

@@ -624,6 +624,7 @@ class Frame:
         self.face_checked = False     # a face detection already ran this frame (even if empty)
         self.scan_result = None       # (name, score, box, crop) on the face-scan screen
         self.saber_hands = {}         # gloves the suit draws in THIS frame, never older (#46)
+        self.pose_hands = False       # saber_hands come from the pose, no glove drawn (#133)
         self.quit_requested = False
 
 
@@ -891,7 +892,11 @@ class GameLoop:
         if f.face_box is None and self.suit_renderer.head is not None:
             f.face_box = self.suit_renderer.head[0]   # keeps the face out of the hand search
         # the saber hilt attaches to these gloves (pose socket, no extra inference)
+        # without a drawn glove (helmet only) the palm comes from the pose (#133)
         f.saber_hands = lightsaber.glove_grips(self.suit_renderer.last_parts)
+        if not f.saber_hands:
+            f.saber_hands = lightsaber.pose_grips(body_pose)
+            f.pose_hands = bool(f.saber_hands)
 
     def _detect_face_for_suit(self, f, pose):
         """Bound YuNet calls even when eyes/head disappear (#115).
@@ -1260,6 +1265,8 @@ class GameLoop:
                     self.suit_renderer.assets.get('glove'),f.frame.shape,weapon)
             if occlusion is None and cached_skin:
                 occlusion=(0,0,cached_skin[0])
+            elif occlusion is None and f.pose_hands and weapon is not None:
+                occlusion=lightsaber.hand_skin_patch(f.clean,weapon)   # pose hand (#133)
             lightsaber.draw_saber(f.frame,weapon,config.SABER_COLOR,
                                   occlusion=occlusion,opacity=self.saber.visibility)
 
