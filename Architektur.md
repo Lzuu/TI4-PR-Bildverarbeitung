@@ -59,6 +59,25 @@ Kamera ─► main (Loop, States, Input)
 5. `Game.draw` + `Blade.draw` + HUD zeichnen ins Frame; `main` zeigt es an.
 
 ## Architekturentscheidungen (ADR-Kurzform)
+- **Gesichtserkennung begrenzen und sichtbar messen (#115).** Die bisherige
+  PERF-12-Abkürzung erkannte bei fehlenden Augenpunkten oder fehlendem Kopf in
+  jedem Frame statt jedem dritten. Der Anzug taktet YuNet nun unabhängig von
+  diesen Qualitätsmerkmalen; Quellwechsel (Kamera, Modussitzung, Bildgröße) lösen
+  sofort eine neue Erkennung aus. Gesichtsscans für die Spieleridentifikation
+  behalten ihre eigene Frequenz und werden weiterhin mit Anzug/Schwert geteilt.
+  Auf ausgelassenen Frames bleibt die Messung leer: der Renderer folgt aktuellen
+  Posepunkten oder seiner begrenzten Haltephase, keine alte Box wird als neue
+  Messung eingespeist. Zähler unterscheiden fehlende Augen, fehlenden Kopf,
+  periodische Suche und ausgelassene/geteilte Erkennungen. Perf-Log und Overlay
+  zeigen zusätzlich die tatsächliche Quote und gesamte face-Zeit pro Spielframe.
+  Offline-Vergleich mit echtem YuNet und konkurrierender BlazePose-Inferenz:
+  vier Threads 7,40 ms mittlere Suchzeit, bei jedem dritten Frame 2,47 ms/Frame;
+  ein/zwei Threads waren hier nicht schneller. Deshalb bleibt das bestehende
+  globale OpenCV-Limit 4, statt ohne Beleg die Pose zu verlangsamen. Zahlen und
+  Reproduktion in `fruit-ninja-cv/docs/face-detection-115/`; kein Nachweis der
+  Live-Ziele am Demo-Laptop. Bei fehlender Pose ist die Neuverankerung um bis zu
+  zwei Kameraframes verzögert; längere Verluste werden nicht durch endloses Halten
+  versteckt. Live-Prüfung bei schneller Kopfbewegung und niedriger Bildrate nötig.
 - **Power-ups durch Kreisgesten (#34).** `circle_gesture.py` analysiert ausschließlich
   aktuelle kamerabasierte Stiftmessungen mit Aufnahmezeitstempeln. Ein begrenzter
   Puffer, zeitabhängige Glättung (12 ms), Größen-/Zeitgrenzen, Kreisschluss,
