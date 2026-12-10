@@ -172,6 +172,15 @@ def test_camera_index_and_background_mode_coexist(tmp_path):
     assert cameras.load_background_mode(path) == "off"
 
 
+def test_suit_setting_defaults_to_none_and_round_trips(tmp_path):
+    path = str(tmp_path / "settings.json")
+    assert cameras.load_suit_on(path) is None            # no file: caller uses its default
+    cameras.save_background_mode(path, "greenscreen")
+    cameras.save_suit_on(path, False)
+    assert cameras.load_suit_on(path) is False
+    assert cameras.load_background_mode(path) == "greenscreen"
+
+
 # --------------------------------------------------------------------------- #
 # Menu layout
 # --------------------------------------------------------------------------- #

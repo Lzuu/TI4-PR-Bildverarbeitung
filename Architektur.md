@@ -828,6 +828,17 @@ Kamera ─► main (Loop, States, Input)
     deshalb gilt die Schwelle. 2,94 → 1,18 ms. Eine Schicht wegzulassen hätte den Look
     geändert, das war nicht nötig.
   - `find_hand` (nur ohne Handschuh) bleibt wie im Issue vorgesehen unverändert.
+- **Anzug abschaltbar, Helm bleibt (#131).** Im Startmenü schaltet eine Kachel
+  „Anzug: An / nur Helm“ direkt über „Hintergrund“ per Mausklick um; die Wahl steht als
+  `suit_on` in `settings.json` (Standard: an). Bei „nur Helm“ bleibt der ganze Ablauf
+  gleich (Spielermaske, Weltraum-Compositing, Pose, Gesicht), nur
+  `SuitRenderer.render(..., helmet_only=True)` zeichnet allein den Helm und stellt den
+  Stift wieder her. Oberkörper und Hände sind damit das echte, ausgeschnittene Kamerabild.
+  Ohne Handschuhe gibt es keine `glove_grips`, das Lichtschwert sitzt dann an der per
+  Hautfarbe gefundenen Hand. Die Pose läuft weiter, weil sie den Helm über die Augen
+  zwischen zwei Gesichtserkennungen hält (#59). Beim Umschalten wird der Renderer
+  zurückgesetzt und der Schwert-Tracker bekommt eine neue Quelle, damit keine
+  Passform oder Griffposition aus dem anderen Modus übrig bleibt.
 
 ## Qualitätssicherung
 - **Tests:** `fruit-ninja-cv/tests/` (pytest), laufen ohne Kamera/GUI.
