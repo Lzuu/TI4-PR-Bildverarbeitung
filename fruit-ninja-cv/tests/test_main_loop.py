@@ -642,7 +642,7 @@ class _EndedGame:
     def update(self, blade, dt, motion=None):
         pass
 
-    def observe_pen(self, point, now, source=None):
+    def tick_powerups(self, now):
         pass
 
     def draw_feedback(self, frame):
