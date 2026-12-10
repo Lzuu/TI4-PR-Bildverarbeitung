@@ -10,7 +10,6 @@ from sound import NullSound
 from utils import point_segment_distance, draw_text
 from heart import draw_heart
 from powerups import PowerUps, PowerFruit, KINDS, SLOW
-from circle_gesture import CircleGesture
 
 logger = logging.getLogger(__name__)
 
@@ -37,8 +36,6 @@ class Game:
 
     def reset(self):
         self.powerups = PowerUps()
-        self.gesture = CircleGesture(self.width)
-        self._pen_source = None
         self.fruits = []
         self.score = 0
         self.lives = self.difficulty.lives
@@ -104,25 +101,11 @@ class Game:
             self._finalize_combo()
         self.game_over = True
         self.powerups.reset()
-        self.gesture.reset()
 
-    def observe_pen(self, point, now, source=None):
-        """Current camera measurement only; called even when tracking is lost.
-
-        Advance real-time effects before collision handling. Source changes discard
-        unfinished gestures. No simulated/held saber positions enter this path.
-        """
-        if self.game_over or not self.POWERUPS:
-            return
-        self.powerups.tick(now)
-        if source != self._pen_source:
-            self.gesture.reset()
-            self._pen_source = source
-        if self.powerups.slot is None:
-            self.gesture.reset()
-            return
-        if self.gesture.add(point, now):
-            self.powerups.activate()
+    def tick_powerups(self, now):
+        """Advance the power-up effects in real time, before collisions are handled."""
+        if not self.game_over and self.POWERUPS:
+            self.powerups.tick(now)
 
     def _handle_spawn(self, dt):
         self._spawn_timer += dt
@@ -166,7 +149,6 @@ class Game:
                 fruit.slice(cut_angle)
                 if isinstance(fruit, PowerFruit):
                     if self.powerups.collect(fruit.powerup):
-                        self.gesture.reset()  # a pre-collection path cannot trigger it
                         self.sounds.play("combo")
                     continue
                 if fruit.is_bomb:
@@ -248,15 +230,6 @@ class Game:
                   scale=0.6, color=(200, 200, 200))
         if self.POWERUPS:
             self.powerups.draw(frame)
-        if config.CIRCLE_DEBUG and self.gesture.samples:
-            import cv2
-            import numpy as np
-            pts = np.array([(int(p[0] * self.width), int(p[1] * self.width))
-                            for _, p in self.gesture.samples], np.int32)
-            cv2.polylines(frame, [pts], False, (255, 220, 80), max(1, int(2 * s)))
-            info = self.gesture.features
-            draw_text(frame, f"Kreis: r={info.get('radius', 0):.2f} Winkel={info.get('sweep', 0):.1f}",
-                      (int(16*s), frame.shape[0] - int(30*s)), scale=.5)
 
     def draw_combo(self, frame):
         if self.combo_banner_left > 0 and self.combo_text:

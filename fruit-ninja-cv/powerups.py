@@ -1,4 +1,4 @@
-"""One-slot power-ups, real-time lifecycle and code-native collectible symbols."""
+"""Power-ups that act as soon as their fruit is cut; real-time lifecycle and symbols."""
 import logging
 import math
 
@@ -22,7 +22,7 @@ class PowerUps:
         self.reset()
 
     def reset(self):
-        self.slot = self.active = None
+        self.active = None
         self.now = 0.0
         self.expires = 0.0
 
@@ -32,7 +32,7 @@ class PowerUps:
 
     @property
     def available(self):
-        return self.slot is None and self.active is None
+        return self.active is None
 
     @property
     def multiplier(self):
@@ -47,16 +47,10 @@ class PowerUps:
             self.active = None
 
     def collect(self, kind):
+        """Start the effect of ``kind`` right away; only one effect runs at a time."""
         if kind not in KINDS or not self.available:
             return False
-        self.slot = kind
-        logger.info('Power-up collected: %s', kind)
-        return True
-
-    def activate(self):
-        if self.slot is None or self.active is not None:
-            return False
-        self.active, self.slot = self.slot, None
+        self.active = kind
         durations = {SLOW: config.POWERUP_SLOW_SECONDS, DOUBLE: config.POWERUP_DOUBLE_SECONDS,
                      SHIELD: config.POWERUP_SHIELD_SECONDS}
         self.expires = self.now + durations[self.active]
@@ -75,13 +69,13 @@ class PowerUps:
         w = frame.shape[1]
         x, y = w - int(290 * s), int(18 * s)
         cv2.rectangle(frame, (x, y), (w - int(12 * s), y + int(84 * s)), (32, 38, 48), -1)
-        kind = self.active or self.slot
+        kind = self.active
         color = COLORS.get(kind, (180, 180, 180))
         cv2.rectangle(frame, (x, y), (w - int(12 * s), y + int(84 * s)), color, max(1, int(2 * s)))
         if kind:
             draw_icon(frame, kind, (x + int(27 * s), y + int(28 * s)), int(17 * s))
-        draw_text(frame, LABELS.get(kind, 'Power-up: leer'), (x + int(52 * s), y + int(32 * s)), scale=.58, color=color)
-        text = f'Aktiv: {self.remaining:.1f} s' if self.active else ('Kreis zeichnen!' if self.slot else 'Spezialfrucht sammeln')
+        draw_text(frame, LABELS.get(kind, 'Power-up: keins'), (x + int(52 * s), y + int(32 * s)), scale=.58, color=color)
+        text = f'Aktiv: {self.remaining:.1f} s' if kind else 'Spezialfrucht schneiden'
         draw_text(frame, text, (x + int(12 * s), y + int(65 * s)), scale=.53, color=color)
 
 

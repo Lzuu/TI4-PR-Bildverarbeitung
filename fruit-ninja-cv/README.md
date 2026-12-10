@@ -37,30 +37,16 @@ Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
   `face_suit_shared` als Fensterzähler, nicht als einzelne Frame-Meldungen.
   Reproduzierbarer Offline-Vergleich: `python tools/benchmark_face_detection.py`;
   [Messwerte und ausstehende Live-Abnahme](docs/face-detection-115/README.md).
-- **Power-ups per Kreisgeste (#34):** Spezialfrucht mit Uhr, x2 oder Schild
-  schneiden. Oben rechts zeigt ein Vorratsplatz die gespeicherte Fähigkeit.
-  Anschließend mit dem farbigen Stift einen geschlossenen Kreis zeichnen
-  (beide Drehrichtungen). Uhr: **3 s halbe Geschwindigkeit**; x2: **5 s doppelte
-  Schnittpunkte**; Schild: **ein Bombentreffer**, spätestens nach **8 s** verbraucht.
-  Anzeige und Effekt-Timer laufen in Echtzeit, auch bei Zeitlupe. Verpasste normale
-  Früchte kosten weiterhin Leben; ein ungeschützter Bombentreffer beendet den Lauf.
-  Gilt in Klassik und Challenge; Richtungsschnitte werden ebenfalls verdoppelt,
+- **Power-ups im Challenge-Modus (#34, #141):** Spezialfrucht mit Uhr, x2 oder
+  Schild zerschneiden; die Fähigkeit **wirkt sofort**. Uhr: **3 s halbe
+  Geschwindigkeit**; x2: **5 s doppelte Schnittpunkte**; Schild: **ein
+  Bombentreffer**, spätestens nach **8 s** verfallen. Oben rechts stehen Wirkung und
+  Restdauer. Effekt-Timer laufen in Echtzeit, auch bei Zeitlupe. Verpasste normale
+  Früchte kosten weiterhin Leben. Richtungsschnitte werden ebenfalls verdoppelt,
   Komboboni bleiben gleich. Spezialfrüchte geben selbst keine Punkte und beim
-  Verpassen keine Strafe. Genau ein Vorratsplatz, keine Stapelung; erst nach
-  Verbrauch/Ablauf erscheinen weitere Spezialfrüchte. Neustart/Game-over leeren ihn.
-  Start und Installation bleiben gleich (`python main.py`), keine neue Abhängigkeit.
-  Grenzen: Kreisradius **4,5–30 % der Bildbreite**, Dauer **0,45–2,5 s**, mindestens
-  sechs Messpunkte. Bei niedriger Bildrate langsamer zeichnen (bei 8 fps mindestens
-  ca. 0,65 s); Stift muss sichtbar bleiben. Erkennungslücken über 0,3 s oder
-  Geschwindigkeiten über 4 Bildbreiten/s verwerfen die laufende Bahn.
-  Start-/Endabstand höchstens 55 % des Radius, Radiusstreuung höchstens 22 %,
-  Achsenverhältnis mindestens 0,65, Winkeldurchlauf 5,6–7,3 rad mit mindestens
-  85 % Richtungskohärenz. Sperrzeit nach Erkennung: 1 s. Dies sind Ausgangswerte,
-  keine bereits mit Personen validierte Kalibrierung.
-  Konfiguration in `config.py`: `POWERUP_*`, `CIRCLE_*`; `CIRCLE_DEBUG=True` zeigt
-  Bahn, Radius und Winkel. Vorschau und synthetische Auswertung ohne Kamera:
-  `python tools/preview_powerups.py`; Ergebnisse und ausstehende Live-Prüfungen
-  unter [docs/powerups-34](docs/powerups-34/README.md).
+  Verpassen keine Strafe. Keine Stapelung; erst nach Ablauf erscheinen weitere
+  Spezialfrüchte. Neustart/Game-over beenden die Wirkung. Konfiguration in
+  `config.py`: `POWERUP_*`; Vorschau: [docs/powerups-34](docs/powerups-34/README.md).
 - **Asynchrone Erkennung (#56):** YOLO und Pose laufen in einem gemeinsamen
   Hintergrund-Worker. Neue Bilder ersetzen wartende Aufträge; das Spiel wartet
   nicht auf Modellladen oder Inferenz. Taste `p` zeigt weiterhin die Stufenzeiten;
@@ -88,8 +74,12 @@ Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
 - 🖥️ **Fullscreen & responsive:** startet im Vollbild; Layout **und Physik**
   skalieren mit der Bildschirmauflösung (kein grauer Rand).
 - 🖱️ **Stiftfarbe als Einstellung:** hinter einem **„Stiftfarbe"-Button** im Menü —
-  erst per **Maus-Klick** öffnen, dann Farbe (Pink/Gelb/Grün) wählen. Nur nötig,
+  erst per **Maus-Klick** öffnen, dann Farbe (Pink/Gelb/Grün/Weiß) wählen. Nur nötig,
   wenn man die Farbe wirklich ändern will.
+- ⚪ **Weiße Kugel als Spitze:** bei „Weiß“ zählt nur ein runder Fleck in Kugelgröße;
+  Wand, Shirt oder Lampe werden nicht erkannt.
+- 🔵 **Blaues Band am Stift (optional):** dort endet die Lichtschwertklinge, der Griff
+  beginnt am Band und reicht durch die Faust.
 - 🕹️ **VR-Auswahl per Dwell:** Stift 3 s in einen Kreis halten → Ladering füllt
   sich → bestätigt (Start, Schwierigkeit, Game-Over-Felder – ohne Tastatur).
 - ❤️ **Herz-Icon (Sprite)** als Lebensanzeige – gerenderte Herzkurve mit Verlauf
@@ -109,7 +99,7 @@ Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
 ## Bildverarbeitungs-Pipeline (das Lehrreiche daran)
 1. **Capture & Preprocessing** — Frame holen, auf feste Größe skalieren, spiegeln.
 2. **Farb-Segmentierung** — BGR → HSV, `cv2.inRange` mit festen Farbbereichen
-   (Pink/Gelb/Grün, siehe `colors.py`), Morphologie (Open/Close) gegen Rauschen.
+   (Pink/Gelb/Grün/Weiß, siehe `colors.py`), Morphologie (Open/Close) gegen Rauschen.
 3. **Tracking** — größte Kontur (`findContours`), Schwerpunkt via `cv2.moments`.
 4. **Physik** — Früchte als Projektile (Wurf von unten, Schwerkraft, Parabel).
 5. **Kollision** — Abstand Frucht-Mittelpunkt ↔ Klingen-Segment (Linie-Kreis).
@@ -336,7 +326,7 @@ Stiftfarben in `colors.py`; schwierigkeitsabhängiges **Tempo** in `difficulty.p
 |-------|--------|
 | `main.py` | Game-Loop, States (FaceScan/NameEntry/Menu/Difficulty/Play/GameOver), Dwell-Auswahl |
 | `config.py` | Gemeinsame Konstanten (Kamera, Dwell, Kombos, Highscore) |
-| `colors.py` | Feste Stiftfarben Pink/Gelb/Grün (HSV + UI-Farbe) |
+| `colors.py` | Feste Stiftfarben Pink/Gelb/Grün/Weiß (HSV + UI-Farbe) |
 | `difficulty.py` | Schwierigkeitsgrade (Tempo; immer 3 Leben) |
 | `dwell.py` | VR-Dwell-Auswahl (3 s Halten → bestätigt) |
 | `marker_tracker.py` | Farb-Segmentierung (eine/mehrere Farben), Tracking |

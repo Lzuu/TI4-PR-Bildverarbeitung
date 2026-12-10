@@ -120,7 +120,7 @@ Tests: `test_cameras.py`.
 die **Spitze** (`PEN_POINT = "tip"`) oder den Schwerpunkt. Tests: `test_marker_tracker.py`.
 
 ### `colors.py`
-**Stiftfarben** `PINK`, `GELB`, `GRUEN` als HSV-Bereich plus Anzeigefarbe (BGR).
+**Stiftfarben** `PINK`, `GELB`, `GRUEN`, `WEISS` als HSV-Bereich plus Anzeigefarbe (BGR).
 Tests: `test_colors.py`.
 
 ### `dwell.py`

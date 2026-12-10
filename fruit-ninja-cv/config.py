@@ -43,6 +43,9 @@ PERF_CSV = os.path.join(BASE_DIR, "logs", "perf.csv")  # Summaries are also appe
 # ---------------------------------------------------------------------------
 # Marker tracking (fixed colour ranges -- no self-calibration; see colors.py)
 # ---------------------------------------------------------------------------
+BALL_MIN_AREA = 80               # Ball pen tip (#139): area in px at REF_HEIGHT (scaled squared) ...
+BALL_MAX_AREA = 6000             # ... a lamp or a white wall is far larger
+BALL_MIN_CIRCULARITY = 0.65      # 4*pi*area/perimeter^2; a circle is 1, a stick far less
 MIN_MARKER_AREA = 300            # Ignore contours smaller than this (noise/false blobs), full-res px
 MORPH_KERNEL = 5                 # Kernel size for open/close morphology (full resolution)
 TRACK_SCALE = 0.5                # Tracking runs on a frame scaled by this (1.0 = full size); #42, PERF-04
@@ -137,6 +140,12 @@ SABER_POSE_GRIP = 0.6           # Without a glove (#133): palm centre from the p
 SABER_PALM_MIN = 0.25            # Wrist -> knuckle is clamped to this ...
 SABER_PALM_MAX = 0.55            # ... and this fraction of the forearm (pose hand points are coarse)
 SABER_PALM_FALLBACK = 0.4        # No knuckle: the palm continues the forearm by this fraction
+SABER_BAND_LOWER = (100, 120, 60)   # Blue band on the pen (#133): blade ends, hilt begins (HSV)
+SABER_BAND_UPPER = (130, 255, 255)
+SABER_BAND_RADIUS = 260          # Band is searched within this distance of the pen tip (px at REF_HEIGHT)
+SABER_BAND_MIN_AREA = 20         # Band blob area in px at REF_HEIGHT (scaled squared) ...
+SABER_BAND_MAX_AREA = 1500       # ... a blue pullover is far larger and is ignored
+SABER_HILT_MAX = 160             # Hilt measured through the hand is at most this long (px at REF_HEIGHT)
 SABER_HAND_SWITCH = 0.7          # The other glove takes the saber only when closer than this x the current one
 
 # ---------------------------------------------------------------------------
@@ -186,20 +195,12 @@ SLICE_MIN_SPEED = 0.8            # Same unit: plain fruits and bombs are only cu
 CUT_TOLERANCE_DEG = 30           # Maximum angle between the arrow and the stroke
 CUT_HINT_FRACTION = 0.3          # A too-slow swipe above this share of CUT_MIN_SPEED gets a hint
 
-# Power-ups (#34): real seconds; circle distances in field widths.
+# Power-ups (#34): real seconds.
 POWERUP_SPAWN_SHARE = 0.12
 POWERUP_SLOW_SECONDS = 3.0
 POWERUP_DOUBLE_SECONDS = 5.0
 POWERUP_SHIELD_SECONDS = 8.0
 POWERUP_SLOW_SCALE = 0.5
-CIRCLE_WINDOW = 2.5
-CIRCLE_MIN_SECONDS = 0.45
-CIRCLE_MIN_RADIUS = 0.045
-CIRCLE_MAX_RADIUS = 0.30
-CIRCLE_MAX_GAP = 0.30
-CIRCLE_MAX_SPEED = 4.0
-CIRCLE_COOLDOWN = 1.0
-CIRCLE_DEBUG = False
 
 # ---------------------------------------------------------------------------
 # Highscore

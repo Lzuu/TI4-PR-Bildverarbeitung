@@ -642,7 +642,7 @@ class _EndedGame:
     def update(self, blade, dt, motion=None):
         pass
 
-    def observe_pen(self, point, now, source=None):
+    def tick_powerups(self, now):
         pass
 
     def draw_feedback(self, frame):
@@ -907,3 +907,42 @@ def test_helmet_only_puts_the_hilt_on_the_pose_hand(monkeypatch, tmp_path):
         assert np.hypot(*(centre - grip)) <= 1.5          # from the first frame on
     full = (m.config.HEIGHT, m.config.WIDTH)
     assert skins and full not in skins                    # only local patches for the fingers
+
+
+def test_blue_band_on_the_pen_sets_where_the_hilt_begins(monkeypatch, tmp_path):
+    sabers, _skins = _record_saber(monkeypatch)
+    frame = np.full((m.config.HEIGHT, m.config.WIDTH, 3), (40, 40, 40), np.uint8)
+    frame = with_pen(frame, 300, y=300)                   # pink pen, tip at the top (y~270)
+    cv2.rectangle(frame, (292, 345), (308, 354), (200, 60, 20), -1)       # blue band at y~350
+    cv2.rectangle(frame, (270, 355), (330, 430), (120, 160, 210), -1)     # fist below it
+    run_loop(monkeypatch, tmp_path, FakeCamera([frame]), 3, BG_MODE="off")
+    drawn = [s for s in sabers if s is not None]
+    assert drawn
+    assert all(abs(s.hilt_top[0] - 300) <= 2 and abs(s.hilt_top[1] - 350) <= 3 for s in drawn)
+    assert all(s.hilt_bottom[1] >= 425 for s in drawn)    # hilt covers the whole fist
+
+
+def test_white_ball_pen_also_uses_the_blue_band(monkeypatch, tmp_path):
+    """#139 + #133: with the white ball as tip the band still splits blade and hilt."""
+    from colors import WEISS
+    sabers, _skins = _record_saber(monkeypatch)
+    W, H = m.config.WIDTH, m.config.HEIGHT
+    frame = np.full((H, W, 3), (40, 40, 40), np.uint8)
+    cv2.circle(frame, (300, 260), 12, (245, 245, 245), -1, cv2.LINE_AA)  # white ball tip
+    cv2.rectangle(frame, (296, 272), (304, 344), (90, 90, 90), -1)        # grey pen body
+    cv2.rectangle(frame, (292, 345), (308, 354), (200, 60, 20), -1)       # blue band
+    cv2.rectangle(frame, (270, 355), (330, 430), (120, 160, 210), -1)     # fist
+    white = m.color_swatches(W, H)[COLORS.index(WEISS)]
+
+    def clicks(n, mouse):
+        if n == 1:
+            _click(mouse, m.settings_button(W, H))
+        elif n == 2:
+            _click(mouse, white)
+    run_loop(monkeypatch, tmp_path, FakeCamera([frame]), 6, on_frame=clicks, BG_MODE="off")
+    late = [s for s in sabers[3:] if s is not None]                       # after picking white
+    assert late
+    for s in late:
+        assert abs(s.tip[0] - 300) <= 2 and abs(s.tip[1] - 260) <= 2      # tip = ball centre
+        assert abs(s.hilt_top[0] - 300) <= 2 and abs(s.hilt_top[1] - 350) <= 3
+        assert s.hilt_bottom[1] >= 425                                    # hilt through the fist

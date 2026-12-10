@@ -179,8 +179,8 @@ def menu_start_target(w, h):
 def color_swatches(w, h):
     y = int(h * 0.52)
     r = _s(34)
-    xs = [int(w * 0.40), int(w * 0.5), int(w * 0.60)]
-    return [(xs[i], y, r) for i in range(len(COLORS))]
+    n = len(COLORS)
+    return [(int(w * (0.5 + (i - (n - 1) / 2) * 0.10)), y, r) for i in range(n)]
 
 
 def settings_button(w, h):
@@ -1176,7 +1176,7 @@ class GameLoop:
         game = self.game
         self.blade.add(f.point)
         self.motion.add(f.point, f.now)           # f.now: time right after the frame was read
-        game.observe_pen(f.point, f.now, source=(self.cap.index, self.pen_color.name))
+        game.tick_powerups(f.now)
         game.update(self.blade, f.dt, self.motion)    # seconds, not frames (#42, PERF-01)
         game.draw(f.frame)
         self.blade.draw(f.frame, config.SABER_COLOR if config.SABER_ENABLED else None)
@@ -1260,8 +1260,10 @@ class GameLoop:
                 return cached_skin[0]
             source=(self.cap.index,self.mode_session,self.bg_mode,f.frame.shape,self.pen_color.name,
                     self.suit_on)
+            band,hilt=lightsaber.measure_band(f.clean,f.point)     # blue band on the pen (#133)
             weapon=self.saber.update(f.point,skin if f.point is not None else None,f.face_box,
-                                     hands=f.saber_hands,now=f.now,source=source)
+                                     hands=f.saber_hands,now=f.now,source=source,
+                                     band=band,hilt=hilt)
             occlusion=None
             if f.saber_hands and weapon is not None:
                 occlusion=lightsaber.glove_occlusion(
@@ -1269,7 +1271,7 @@ class GameLoop:
                     self.suit_renderer.assets.get('glove'),f.frame.shape,weapon)
             if occlusion is None and cached_skin:
                 occlusion=(0,0,cached_skin[0])
-            elif occlusion is None and f.pose_hands and weapon is not None:
+            elif occlusion is None and (f.pose_hands or band is not None) and weapon is not None:
                 occlusion=lightsaber.hand_skin_patch(f.clean,weapon)   # pose hand (#133)
             lightsaber.draw_saber(f.frame,weapon,config.SABER_COLOR,
                                   occlusion=occlusion,opacity=self.saber.visibility)
