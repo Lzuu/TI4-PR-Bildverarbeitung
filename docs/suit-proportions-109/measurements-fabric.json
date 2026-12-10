@@ -1,0 +1,38 @@
+{
+  "baseline": "e237c46",
+  "style": "fabric",
+  "opencv": "4.13.0",
+  "opencv_threads": 1,
+  "camera": false,
+  "timings": [
+    {
+      "stage": "before_fit",
+      "iterations": 100,
+      "median_ms": 1.286,
+      "p95_ms": 1.495,
+      "mean_ms": 1.327
+    },
+    {
+      "stage": "after_fit",
+      "iterations": 100,
+      "median_ms": 1.542,
+      "p95_ms": 2.09,
+      "mean_ms": 1.503
+    },
+    {
+      "stage": "before_render",
+      "iterations": 40,
+      "median_ms": 8.454,
+      "p95_ms": 10.2,
+      "mean_ms": 8.746
+    },
+    {
+      "stage": "after_render",
+      "iterations": 40,
+      "median_ms": 8.429,
+      "p95_ms": 8.778,
+      "mean_ms": 8.474
+    }
+  ],
+  "limits": "Synthetic geometry and warm CPU timings; no live camera acceptance or FPS claim."
+}

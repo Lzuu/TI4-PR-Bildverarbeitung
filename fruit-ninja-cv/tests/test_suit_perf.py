@@ -1,7 +1,7 @@
-"""Reviewed #108 fit snapshots and unchanged PERF-10 compositing oracles.
+"""Reviewed #109 proportion snapshots and unchanged PERF-10 compositing oracles.
 
-The fit intentionally changes the old body proportions. References are updated
-only after visual review against 0d64e42 in docs/body-fit-108/comparison-rig.png.
+Part widths intentionally change. References are updated only after visual review
+against e237c46 in docs/suit-proportions-109/comparison-rig.png.
 """
 from pathlib import Path
 import statistics
@@ -19,11 +19,11 @@ from tools.preview_suit import scene
 
 DATA = Path(__file__).resolve().parent / 'data'
 # crop origin (x, y) of each reference image in the 960x720 scene
-REFERENCE = {'side': (129, 91), 'cross': (318, 91)}
+REFERENCE = {'side': (138, 91), 'cross': (333, 91)}
 
 
 @pytest.mark.parametrize('kind', sorted(REFERENCE))
-def test_render_matches_the_reviewed_body_fit(kind, monkeypatch):
+def test_render_matches_the_reviewed_suit_proportions(kind, monkeypatch):
     monkeypatch.setattr(config, 'SUIT_STYLE', 'rig')         # references show the sprite rig (#121)
     expected = cv2.imread(str(DATA / f'suit_ref_{kind}.png'))
     raw, mask, pose, face, keep = scene(kind)

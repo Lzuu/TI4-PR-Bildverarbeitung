@@ -49,6 +49,7 @@ Alle Befehle laufen in `fruit-ninja-cv/`.
 | `smoothing.py` | One-Euro-Filter für die Pose-Gelenke (zeitbasiert) | `test_smoothing.py` |
 | `frame_pace.py` | typischer Bildabstand (Median); Altersgrenzen für Pose und YOLO-Maske wachsen bei niedriger Bildrate mit | `test_frame_pace.py` |
 | `suit.py`, `suit_rig.py` | Raumanzug: Stoff, Sprites, Helm | `test_suit.py`, `test_suit_rig.py` |
+| `suit_proportions.py` | Zentrales Teileprofil, tatsächliche Material-/Manschettenbreiten, begrenzte Handgeometrie (#109) | `test_suit_proportions.py` |
 | `lightsaber.py` | Lichtschwert am Stift, Griff am Handschuh | `test_lightsaber.py` |
 | `face_id.py`, `enroll.py` | Spieler per Gesicht erkennen und einlernen, Namen prüfen | `test_face_id.py` |
 | `model_download.py` | Download der ONNX-Modelle mit Timeout und Hashprüfung (face, yolo, pose) | `test_model_download.py` |

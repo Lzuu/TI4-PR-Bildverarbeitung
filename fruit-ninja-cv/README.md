@@ -9,6 +9,15 @@ Projekt im Modul **Bildverarbeitung** (TI, Semester 4 – HS Albstadt-Sigmaringe
 Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
 
 ## Features
+- **Einheitliche Sprite-Anzugteile (#109):** Bei `SUIT_STYLE="rig"` verwenden
+  Ärmel, Handschuhe, Beine und Stiefel ein gemeinsames Körpermaß. Manschetten
+  werden aus den tatsächlichen Materialbreiten passend zum Nachbarteil berechnet;
+  transparente PNG-Ränder bestimmen nicht mehr die Größe. Das zentrale Profil
+  liegt in `suit_proportions.py`. Der Standard `SUIT_STYLE="fabric"` und der
+  Nur-Helm-Schalter bleiben unverändert. Zum Ansehen des Sprite-Anzugs `rig` in
+  `config.py` wählen, das Spiel wie bisher starten und den Anzugkörper einschalten.
+  Vorschau ohne Kamera: `python tools/preview_suit_proportions.py`.
+  [Vergleiche, Maße und Grenzen](../docs/suit-proportions-109/README.md).
 - **Körpergerechte Rumpfpassform (#108):** Schultern, Rumpflänge und Hüftweite
   stammen aus einem gemeinsamen 2D-Maßmodell. Mehrere Maskenquerschnitte folgen
   der Körperneigung; Arme und Bildränder werden als mögliche Störung geprüft.
