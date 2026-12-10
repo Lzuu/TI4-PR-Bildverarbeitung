@@ -179,8 +179,8 @@ def menu_start_target(w, h):
 def color_swatches(w, h):
     y = int(h * 0.52)
     r = _s(34)
-    xs = [int(w * 0.40), int(w * 0.5), int(w * 0.60)]
-    return [(xs[i], y, r) for i in range(len(COLORS))]
+    n = len(COLORS)
+    return [(int(w * (0.5 + (i - (n - 1) / 2) * 0.10)), y, r) for i in range(n)]
 
 
 def settings_button(w, h):

@@ -913,6 +913,17 @@ Kamera ─► main (Loop, States, Input)
   - Verworfen: eigenes Handmodell, Vorhersage des Handgelenks (Überschwingen bei 15 fps),
     zweiter One-Euro-Filter auf dem Griff (nur mehr Verzögerung).
 
+- **Stiftfarbe Weiß als Kugel (#139).** Neue Farbe `WEISS` (HSV: Sättigung ≤ 45,
+  Helligkeit ≥ 200) mit `shape="ball"`. Weiß kommt im Raum großflächig vor (Wand, Lampe,
+  Shirt), die sonst geltende Regel „größte Kontur“ würde also die falsche Fläche nehmen.
+  Für Kugel-Farben wählt `MarkerTracker._ball` die größte Kontur, die rund ist
+  (4π·Fläche/Umfang² ≥ `BALL_MIN_CIRCULARITY`, 0,65) und in der Größe einer Kugel liegt
+  (`BALL_MIN_AREA`…`BALL_MAX_AREA`, skaliert mit `SCALE²`). Der Punkt ist ihr Mittelpunkt;
+  `pen_mask` enthält nur die Kugel, damit der Anzug keine weißen Flächen daneben ausspart.
+  Die Farbfelder im Menü verteilen sich jetzt für beliebig viele Farben um die Mitte.
+  Grenze: Eine weiße Kugel vor einer gleich hellen weißen Wand ist farblich nicht zu
+  trennen.
+
 ## Qualitätssicherung
 - **Tests:** `fruit-ninja-cv/tests/` (pytest), laufen ohne Kamera/GUI.
 - **Logging:** `logs/fruit-ninja.log` (rotierend), Konsole zeigt nur Warnungen/Fehler.

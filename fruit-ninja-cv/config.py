@@ -43,6 +43,9 @@ PERF_CSV = os.path.join(BASE_DIR, "logs", "perf.csv")  # Summaries are also appe
 # ---------------------------------------------------------------------------
 # Marker tracking (fixed colour ranges -- no self-calibration; see colors.py)
 # ---------------------------------------------------------------------------
+BALL_MIN_AREA = 80               # Ball pen tip (#139): area in px at REF_HEIGHT (scaled squared) ...
+BALL_MAX_AREA = 6000             # ... a lamp or a white wall is far larger
+BALL_MIN_CIRCULARITY = 0.65      # 4*pi*area/perimeter^2; a circle is 1, a stick far less
 MIN_MARKER_AREA = 300            # Ignore contours smaller than this (noise/false blobs), full-res px
 MORPH_KERNEL = 5                 # Kernel size for open/close morphology (full resolution)
 TRACK_SCALE = 0.5                # Tracking runs on a frame scaled by this (1.0 = full size); #42, PERF-04

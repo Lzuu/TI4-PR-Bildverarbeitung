@@ -150,3 +150,54 @@ def test_pen_mask_keeps_both_parts_of_a_pen_held_in_the_fist():
     assert t.pen_mask[320, 482] > 0                                 # larger part below the fist
     assert t.pen_mask[215, 482] > 0                                 # smaller part above it
     assert t.pen_mask[115, 115] == 0                                # the cushion stays out
+
+
+
+# -- #139: white ball as the pen tip ----------------------------------------------
+from colors import WEISS
+
+DARK = (60, 50, 45)
+WHITE_BGR = (245, 245, 245)
+
+
+def _ball_frame(center=(480, 260), radius=16):
+    frame = np.full((H, W, 3), DARK, np.uint8)
+    cv2.circle(frame, center, radius, WHITE_BGR, -1, cv2.LINE_AA)
+    return frame
+
+
+def _white_tracker():
+    t = MarkerTracker(point_mode="tip")
+    t.set_color(WEISS)
+    return t
+
+
+def test_white_ball_is_found_at_its_centre():
+    assert _centroid_near(_white_tracker().track(_ball_frame()), 480, 260, tol=3)
+
+
+def test_a_bigger_white_area_does_not_win_over_the_ball():
+    frame = _ball_frame()
+    cv2.rectangle(frame, (600, 50), (950, 530), WHITE_BGR, -1)       # white shirt / wall
+    t = _white_tracker()
+    assert _centroid_near(t.track(frame), 480, 260, tol=3)
+    assert t.pen_mask[260, 480] > 0 and t.pen_mask[300, 800] == 0   # the suit spares only the ball
+
+
+def test_a_white_stick_or_lamp_is_not_a_ball():
+    frame = np.full((H, W, 3), DARK, np.uint8)
+    cv2.rectangle(frame, (300, 100), (316, 400), WHITE_BGR, -1)      # long and thin
+    cv2.circle(frame, (700, 270), 120, WHITE_BGR, -1)                # far too big
+    assert _white_tracker().track(frame) is None
+
+
+def test_a_small_ball_below_the_pen_minimum_area_is_still_found():
+    assert _centroid_near(_white_tracker().track(_ball_frame(radius=8)), 480, 260, tol=3)
+
+
+def test_switching_back_to_pink_tracks_the_largest_blob_again():
+    from colors import PINK
+    t = MarkerTracker()
+    t.set_color(WEISS)
+    t.set_color(PINK)
+    assert _centroid_near(t.track(_frame_with(PINK_BGR)))
