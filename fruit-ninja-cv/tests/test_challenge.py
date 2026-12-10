@@ -260,18 +260,18 @@ def test_cutting_works_again_after_a_tracking_gap():
 
 
 # -- classic fruits and bombs keep their rules --------------------------------------
-def test_plain_fruit_is_cut_by_touch_like_in_the_classic_game():
+def test_plain_fruit_is_cut_by_a_swipe_like_in_the_classic_game():
     rig = Rig()
     fruit = _plain(W / 2, H / 2)
     rig.game.fruits = [fruit]
-    rig.step((W / 2, H / 2))
+    rig.run([(W / 2 - 100, H / 2), (W / 2, H / 2)])
     assert fruit.sliced and rig.game.score == 1 and rig.game.directions_done == 0
 
 
 def test_bomb_ends_the_challenge():
     rig = Rig()
     rig.game.fruits = [_plain(W / 2, H / 2, bomb=True)]
-    rig.step((W / 2, H / 2))
+    rig.run([(W / 2 - 100, H / 2), (W / 2, H / 2)])
     assert rig.game.game_over and not rig.game.time_up
 
 

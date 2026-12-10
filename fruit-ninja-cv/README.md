@@ -3,7 +3,7 @@
 Ein Fruit-Ninja-Klon, gesteuert mit einem **farbigen Stift als Schwert** vor einer
 Webcam — reines **OpenCV + Python**. Früchte werden von unten ins Bild geworfen und
 fliegen im Bogen auf; du zerschneidest sie, indem du den Stift über sie führst
-(**Berührung reicht**). Bomben darfst du **nicht** treffen.
+(mit einem **schnellen Wisch**, Berühren allein reicht nicht). Bomben darfst du **nicht** treffen.
 
 Projekt im Modul **Bildverarbeitung** (TI, Semester 4 – HS Albstadt-Sigmaringen).
 Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
@@ -86,7 +86,8 @@ Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
 - ❤️ **Herz-Icon (Sprite)** als Lebensanzeige – gerenderte Herzkurve mit Verlauf
   und Glanz.
 - 🍉 **Wurf-Physik:** Früchte fliegen von unten im Bogen herein.
-- ✂️ **Schneiden durch Berührung** (keine Mindestgeschwindigkeit).
+- ✂️ **Schnittgeste:** nur ein **schneller Wisch** schneidet; ein ruhender oder langsam bewegter Stift
+  schneidet weder Frucht noch Bombe (`SLICE_MIN_SPEED`, in Spielfeldbreiten pro Sekunde).
 - 🧭 **Challenge-Modus:** 60 Sekunden lang Richtungsfrüchte mit Pfeil, die nur mit einem
   **schnellen Schnitt in Pfeilrichtung** fallen — die Kamerabilder liefern Bahn,
   Richtung und Geschwindigkeit des Stifts.
@@ -225,7 +226,7 @@ Kamera: Standard `CAMERA_INDEX = 1` (MacBook FaceTime HD). Andere Kamera in
    (Einfach/Mittel/Schwer) halten.
 2a. **Challenge statt Spiel:** im Startmenü den **Challenge**-Kreis (links) statt „Start"
     wählen, danach ebenfalls die Schwierigkeit. Jeder Modus hat sein eigenes Leaderboard.
-3. **Spielen:** Stift über die Früchte führen (**Berührung reicht**). Mehrere
+3. **Spielen:** Stift **schnell durch** die Früchte wischen (langsam berühren zählt nicht). Mehrere
    Früchte in einem Swipe geben einen **Kombo-Bonus**. Verpasste Früchte kosten
    ein Leben, Bomben = sofort vorbei.
 4. **Game Over:** **Neustart**, **Startmenü** oder **Quit** per Stift-Dwell wählen.
@@ -287,7 +288,8 @@ pytest
 | `tests/test_dwell.py` | VR-Dwell-Auswahl (Zeitlogik) |
 | `tests/test_fruit.py` | Wurf-Physik: Start unten, Bogen im Bild, Miss beim Fallen |
 | `tests/test_blade.py` | Trail, Geschwindigkeit, aktueller Punkt |
-| `tests/test_game.py` | Berührungs-Schnitt, Bombe, Miss, Spawning, Reset, Kombos |
+| `tests/test_game.py` | Wisch-Schnitt, Bombe, Miss, Spawning, Reset, Kombos |
+| `tests/test_swipe.py` | Schnittgeste: schnell schneidet, ruhend/langsam nicht, bei 3 bis 60 FPS gleich |
 | `tests/test_difficulty.py` | 3 Leben überall, härter = schneller |
 | `tests/test_motion.py` | Bewegungsanalyse der Richtungsschnitte: vier Richtungen, Gegenrichtung, Winkelgrenzen, Tempo, Stillstand, Tracking-Lücke, ungültige Zeitstempel, unterschiedliche Bildraten |
 | `tests/test_challenge.py` | Challenge-Spielregeln: Richtungsfrüchte, Punkte, falsche Richtung, nur einmal werten, Timer, Leben, Rundenende |

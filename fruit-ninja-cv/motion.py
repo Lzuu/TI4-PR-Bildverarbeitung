@@ -30,6 +30,7 @@ import math
 from collections import deque, namedtuple
 
 import config
+from frame_pace import FramePace
 
 # Directions as seen on the screen. Image y grows downward, so "down" is +y.
 Direction = namedtuple("Direction", "name label vx vy")
@@ -58,6 +59,7 @@ class StrokeTracker:
         self.max_gap = config.CUT_MAX_GAP if max_gap is None else max_gap
         self.max_speed = config.CUT_MAX_SPEED if max_speed is None else max_speed
         self.rejected = 0                  # samples dropped for an unusable timestamp
+        self.pace = FramePace()            # survives resets: it describes the game, not the pen
         self._samples = deque(maxlen=self.MAX_SAMPLES)   # (t, (x, y)), t strictly increasing
 
     def reset(self):
@@ -82,11 +84,15 @@ class StrokeTracker:
         if not valid:
             self.rejected += 1
             return False
+        # at a low frame rate two frames are further apart than max_gap; without this no
+        # stroke would ever exist and nothing could be cut (cf. #88)
+        self.pace.tick(t)
+        max_gap = self.pace.budget(self.max_gap, 2, config.AGE_BUDGET_CAP)
         if self._samples:
             t_prev, (x_prev, y_prev) = self._samples[-1]
             gap = t - t_prev
             jump = math.hypot(point[0] - x_prev, point[1] - y_prev) / gap / self.field_width
-            if gap > self.max_gap or jump > self.max_speed:
+            if gap > max_gap or jump > self.max_speed:
                 self._samples.clear()      # frames lost for too long / impossible jump
         self._samples.append((t, tuple(point)))
         return True

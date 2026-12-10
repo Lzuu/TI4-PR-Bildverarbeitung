@@ -10,8 +10,8 @@ It is cut only if
 
 The analysis itself lives in ``motion.py``; this module only turns its verdicts into game
 rules. A cut in the wrong direction leaves the fruit in place and shows a short notice; a
-slow touch or standing still is no cut and no error. Plain fruits and bombs keep the
-classic touch rules, missed fruits and bombs the known life rules. The challenge lasts
+slow touch or standing still is no cut and no error. Plain fruits and bombs follow the
+classic rules (any swipe fast enough cuts), missed fruits and bombs the known life rules. The challenge lasts
 ``CHALLENGE_SECONDS`` of real time or until all lives are gone.
 """
 
@@ -72,7 +72,6 @@ class ChallengeGame(Game):
 
     def __init__(self, width, height, difficulty=None, sounds=None, rng=random, seconds=None):
         self.seconds = config.CHALLENGE_SECONDS if seconds is None else seconds
-        self._motion = None
         super().__init__(width, height, difficulty, sounds, rng)
 
     def reset(self):
@@ -123,7 +122,6 @@ class ChallengeGame(Game):
         if self.game_over:
             return
         real_dt = min(max(dt, 0.0), config.MAX_FRAME_DT)
-        self._motion = motion
         self.elapsed += real_dt
         super().update(blade, dt, motion)
         for note in self.feedback:
@@ -137,11 +135,11 @@ class ChallengeGame(Game):
                 logger.info("Challenge over: time is up -- score %d, %d direction cuts, "
                             "%d wrong cuts", self.score, self.directions_done, self.wrong_cuts)
 
-    def _touch_cuttable(self, fruit):
+    def _swipe_cuttable(self, fruit):
         return getattr(fruit, "direction", None) is None
 
     def _handle_slicing(self, blade):
-        sliced = super()._handle_slicing(blade)     # plain fruits and bombs, by touch
+        sliced = super()._handle_slicing(blade)     # plain fruits and bombs, by any swipe
         if self.game_over or self._motion is None:
             return sliced
         seg = self._motion.segment()
