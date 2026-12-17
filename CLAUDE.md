@@ -52,6 +52,7 @@ Alle Befehle laufen in `fruit-ninja-cv/`.
 | `suit.py`, `suit_rig.py` | Raumanzug: Stoff, Sprites, Helm | `test_suit.py`, `test_suit_rig.py` |
 | `suit_proportions.py` | Zentrales Teileprofil, tatsächliche Material-/Manschettenbreiten, begrenzte Handgeometrie (#109) | `test_suit_proportions.py` |
 | `lightsaber.py` | Lichtschwert am Stift, Griff am Handschuh | `test_lightsaber.py` |
+| `outfits.py`, `outfit_assets/` | Outfit-/Waffenpaare, Comic-Kopfbedeckung und Auswahlvorschau | `test_outfits.py` |
 | `face_id.py`, `enroll.py` | Spieler per Gesicht erkennen und einlernen, Namen prüfen | `test_face_id.py` |
 | `model_download.py` | Download der ONNX-Modelle mit Timeout und Hashprüfung (face, yolo, pose) | `test_model_download.py` |
 | `cameras.py` | Kameras suchen, öffnen, wechseln; `settings.json` | `test_cameras.py` |

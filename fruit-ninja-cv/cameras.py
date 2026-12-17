@@ -284,6 +284,15 @@ def save_suit_on(path, on):
     _update_setting(path, "suit_on", bool(on))
 
 
+def load_outfit(path=config.SETTINGS_FILE):
+    value = _load_settings(path).get('outfit')
+    return value if isinstance(value,str) else None
+
+
+def save_outfit(path, outfit):
+    _update_setting(path,'outfit',outfit)
+
+
 def load_zoom(path=config.SETTINGS_FILE):
     """Saved zoom factor (#144); None if never saved or not a sensible number."""
     value = _load_settings(path).get("zoom")

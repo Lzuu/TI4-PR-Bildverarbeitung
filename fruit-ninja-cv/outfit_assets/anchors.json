@@ -1,0 +1,35 @@
+{
+  "knight-helmet": {
+    "opening_center": [
+      0.489166017147311,
+      0.6569331158238173
+    ],
+    "opening_size": [
+      0.4349181605611847,
+      0.3621533442088091
+    ]
+  },
+  "chef-hat": {},
+  "knight-sword": {
+    "tip": [
+      0.5,
+      0.034
+    ],
+    "grip": [
+      0.5,
+      0.8
+    ],
+    "reference_width": 0.15
+  },
+  "chef-spoon": {
+    "tip": [
+      0.5,
+      0.03
+    ],
+    "grip": [
+      0.5,
+      0.81
+    ],
+    "reference_width": 0.13
+  }
+}

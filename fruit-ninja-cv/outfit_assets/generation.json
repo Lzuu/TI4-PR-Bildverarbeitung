@@ -1,0 +1,28 @@
+{
+  "tool": "built-in image_gen.imagegen",
+  "date": "2026-12-17",
+  "transparent_background": true,
+  "style_reference": "Existing fruit_assets/apple.png visually inspected; bold outlined cel-shaded comic game style.",
+  "prompts": [
+    {
+      "asset": "knight-helmet",
+      "prompt": "Use case: stylized-concept. A polished 2D game equipment sprite matching bright Fruit Ninja cartoon fruit: thick dark burgundy-charcoal outlines, clean bold cel-shaded color blocks, small glossy highlights, playful rounded proportions, no photoreal textures, no text, no watermark. One isolated object on a genuinely transparent alpha background, no ground shadow, no checkerboard or colored backdrop. Orthographic front view, centered, entire object with comfortable transparent margin. Subject: a friendly silver knight helmet with a small red crest, bright steel plates and rounded cheek guards. It is an AR wearable overlay for a real player's head: LARGE open face aperture, open visor raised, NO face, NO person, NO black fill in the aperture; aperture must be truly alpha-transparent so the camera face shows through. Symmetric front view; silver brow at approximately 32% height, lower chin at 90%; wide oval face opening from roughly x28%-72%, y38%-82%.",
+      "edit": null
+    },
+    {
+      "asset": "chef-hat",
+      "prompt": "Use case: stylized-concept. A polished 2D game equipment sprite matching bright Fruit Ninja cartoon fruit: thick dark burgundy-charcoal outlines, clean bold cel-shaded color blocks, small glossy highlights, playful rounded proportions, no photoreal textures, no text, no watermark. One isolated object on a genuinely transparent alpha background, no ground shadow, no checkerboard or colored backdrop. Orthographic front view, centered, entire object with comfortable transparent margin. Subject: one classic white chef toque with a broad cream-white headband and large puffy three-lobed crown. AR wearable hat sitting on a real player's head, no face, no head, no neck, no person. Hat entirely in top 85% of sprite, front-view symmetric headband. Warm white, pale blue-gray shadows and bold dark outline. Bottom of band horizontal and open to transparency beneath.",
+      "edit": null
+    },
+    {
+      "asset": "knight-sword",
+      "prompt": "Use case: stylized-concept. A polished 2D game equipment sprite matching bright Fruit Ninja cartoon fruit: thick dark burgundy-charcoal outlines, clean bold cel-shaded color blocks, small glossy highlights, playful rounded proportions, no photoreal textures, no text, no watermark. One isolated object on a genuinely transparent alpha background, no ground shadow, no checkerboard or colored backdrop. Orthographic front view, centered, entire object with comfortable transparent margin. Subject: one complete friendly cartoon knight sword, vertical with tip straight UP and grip below. Broad silver blade with pale cyan cel-shaded facets, rounded gold crossguard, dark red leather grip, round gold pommel. Straight central axis at x50%. Blade tip at y6%, crossguard center at y74%, pommel center at y94%. Blade fills top two thirds. No hand, no glow cloud, no scabbard. Designed to rotate as a rigid sprite in a webcam game.",
+      "edit": "Edit target: the supplied game sprite. Change ONLY the surrounding glow: completely REMOVE the large ambient colored aura/halo/outer shadow around the object. Preserve exactly the same cartoon object, outline, highlights, colors, proportions, position, size and transparent margins. Outside the sharply antialiased dark material outline, every pixel must be genuinely fully transparent alpha=0. NO pink/brown/orange haze. NO opaque black or white backdrop, NO checkerboard, NO text. Keep the thin dark material outline, no new shadow. This will be composited on webcam video."
+    },
+    {
+      "asset": "chef-spoon",
+      "prompt": "Use case: stylized-concept. A polished 2D game equipment sprite matching bright Fruit Ninja cartoon fruit: thick dark burgundy-charcoal outlines, clean bold cel-shaded color blocks, small glossy highlights, playful rounded proportions, no photoreal textures, no text, no watermark. One isolated object on a genuinely transparent alpha background, no ground shadow, no checkerboard or colored backdrop. Orthographic front view, centered, entire object with comfortable transparent margin. Subject: one complete large cartoon wooden cooking spoon, vertical with oval bowl at the TOP and straight narrow handle downwards. Honey-golden wood with simple warm cel shading and a couple of restrained grain curves, thick charcoal-brown outline, gently concave oval spoon bowl, rounded handle end. Symmetric central axis x50%. Bowl tip y6%, bowl ends y35%, grasp point y80%, handle end y94%. No hand, no food, no extra objects. Designed to rotate as a rigid sprite in a webcam game.",
+      "edit": "Edit target: the supplied game sprite. Change ONLY the surrounding glow: completely REMOVE the large ambient colored aura/halo/outer shadow around the object. Preserve exactly the same cartoon object, outline, highlights, colors, proportions, position, size and transparent margins. Outside the sharply antialiased dark material outline, every pixel must be genuinely fully transparent alpha=0. NO pink/brown/orange haze. NO opaque black or white backdrop, NO checkerboard, NO text. Keep the thin dark material outline, no new shadow. This will be composited on webcam video."
+    }
+  ]
+}
