@@ -660,6 +660,7 @@ class GameLoop:
         self.outfit_id = outfits.normalize(cameras.load_outfit(config.SETTINGS_FILE))
         self.outfit_open = False
         self.outfit_renderer = outfits.OutfitRenderer()
+        self.matching_world,self.chef_extras=cameras.load_outfit_options(config.SETTINGS_FILE)
         logger.info("Suit: %s", "on" if self.suit_on else "helmet only")
         self.auto_zoom = config.ZOOM_GREEN_AUTO   # greenscreen edges set the zoom; key z (#153)
         self.green_span = None           # (camera, span): greenscreen edges set the zoom (#144)
@@ -828,8 +829,10 @@ class GameLoop:
             mask = self._player_mask(f)
             if mask is not None:
                 with self.stats.stage("composite"):
+                    world=(outfits.world_image(self.outfit_id,config.WIDTH,config.HEIGHT)
+                           if self.matching_world else None)
                     f.frame = background.composite_space(
-                        f.frame, mask, self.space_img,
+                        f.frame, mask, self.space_img if world is None else world,
                         feather=1.5 if config.SUIT_ENABLED else 0.)
                 if config.SUIT_ENABLED:
                     self._dress_player(f, mask)
@@ -906,7 +909,8 @@ class GameLoop:
         self._detect_face_for_suit(f, f.body_pose)
         with self.stats.stage('outfit'):
             self.outfit_renderer.draw_head(f.frame,f.clean,self.outfit_id,f.face_box,
-                f.body_pose,now=f.now,source=(self.cap.index,self.mode_session),keep=f.pen_mask)
+                f.body_pose,now=f.now,source=(self.cap.index,self.mode_session),keep=f.pen_mask,
+                extras=self.chef_extras)
         if self.outfit_renderer.tracker is not None and self.outfit_renderer.tracker.head is not None:
             f.face_box = self.outfit_renderer.tracker.head[0]
         if self.outfit_renderer.missing:
@@ -994,12 +998,22 @@ class GameLoop:
             confirmed=next((i for i,t in enumerate(targets) if _hit(self.click,t)),None)
             self.click=None
         if confirmed is not None:
-            if confirmed == len(outfits.CATALOG):
+            if confirmed == 4:
                 self.outfit_open=False
+            elif confirmed in (5,6):
+                if confirmed==5:self.matching_world=not self.matching_world
+                else:self.chef_extras=not self.chef_extras
+                cameras.save_outfit_options(config.SETTINGS_FILE,self.matching_world,self.chef_extras)
+                logger.info('Outfit world=%s chef extras=%s',self.matching_world,self.chef_extras)
             else:
                 self._set_outfit(tuple(outfits.CATALOG)[confirmed])
             self.dwell.reset(require_exit=True)
-        outfits.draw_panel(f.frame,self.outfit_id,active,progress)
+        outfits.draw_panel(f.frame,self.outfit_id,active,progress,
+                           matching_world=self.matching_world,extras=self.chef_extras)
+        if self.matching_world and (self.bg_mode==background.MODE_OFF or
+                (self.bg_mode==background.MODE_NORMAL and self.reference is None)):
+            draw_text(f.frame,'Welt im Livebild: BG_MODE in config.py pruefen; Normalmodus: Taste b',
+                      (w//2,round(h*.37)),scale=.48,center=True)
 
     def _set_outfit(self, kind):
         self.outfit_id=outfits.normalize(kind)

@@ -31,5 +31,23 @@
       0.81
     ],
     "reference_width": 0.13
+  },
+  "chef-hat-tall": {},
+  "chef-hat-balanced": {
+    "band_anchor": [0.499573, 0.953834]
+  },
+  "knight-helmet-compact": {
+    "opening_center": [0.496882, 0.618271],
+    "opening_size": [0.435698, 0.491028]
+  },
+  "knight-helmet-visor": {
+    "eye_center": [0.498831, 0.535073],
+    "eye_size": [0.416212, 0.061990],
+    "fit_size": [0.438815, 0.494290]
+  },
+  "chef-knife": {
+    "tip": [0.540, 0.0293],
+    "grip": [0.502, 0.806],
+    "reference_width": 0.16
   }
 }

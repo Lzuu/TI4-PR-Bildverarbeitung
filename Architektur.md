@@ -59,6 +59,44 @@ Kamera ─► main (Loop, States, Input)
 5. `Game.draw` + `Blade.draw` + HUD zeichnen ins Frame; `main` zeigt es an.
 
 ## Architekturentscheidungen (ADR-Kurzform)
+- **Ritter-Sehschlitz und Comic-Küchenmesser.** Der Outfit-Katalog nutzt neu
+  generierte lokale PNGs für einen Helm mit geschlossenem Gesichtsschutz und
+  ein Küchenmesser statt Kochlöffel. Helm-Skalierung und Augenöffnung haben
+  getrennte kalibrierte Maße; der schmale Sehschlitz bestimmt nur den Anker.
+  Zwei gültige Pose-Augen innerhalb der aktuellen Gesichtsbox liefern die Mitte,
+  sonst wird die mit dem Kopf gedrehte Position relativ zur Gesichtshöhe geschätzt.
+  Eine gecachte, aus Asset-Alpha und Schlitzmaßen gebildete Maske restauriert nur
+  die aktuellen Augenpixel aus `f.clean`. Unteres Gesicht bleibt verdeckt, die
+  bisherige großflächige Gesichtsrestaurierung entfällt beim Ritter. Kopf-Filter,
+  Ausfall-/Quellbehandlung und Stiftüberdeckung bleiben aktiv. Das Messer nutzt
+  neue Griff-/Spitzenanker und die bestehende Waffenpose; Spielregeln bleiben
+  stiftbasiert. Tests/Vorschauen dokumentieren Augen-/Griffverankerung und Grenzen
+  ohne Live-Webcam; Prompts liegen in `outfit_assets/visor-knife-generation.json`.
+- **Kompakte Comic-Kopfbedeckungen.** Zwei neue lokale Imagegen-Edits ersetzen
+  die zu lange Toque und den langen Ritterhelm im Katalog. Die Mütze ist auf
+  1,3 Gesichtshöhen begrenzt und 7 % breiter; ein expliziter Kopfbandanker
+  verhindert Abhängigkeit vom transparenten Canvasrand. Der Ritterhelm wird
+  anhand seiner neu vermessenen transparenten Öffnung auf Gesichtsmitte und
+  Gesichtsmaße abgebildet; der kurze Kinnschutz bleibt direkt am Kinn.
+  Die bestehenden Kopf-Filter/Quellenzustände bleiben aktiv. Materialgrenzen
+  und Öffnungsanker sind für drei Größen und drei Neigungen geprüft; das
+  Vorschauwerkzeug liefert zusätzlich `head-fit.png`. Abgleich mit #153
+  erhält dessen feste Kamera-/Hintergrundeinstellungen; Optionen für Welt
+  und Chef-Extras bleiben erhalten, Hinweise verweisen jetzt auf `config.py`.
+- **Koch-Accessoires und Outfit-Kulissen.** Einmalig generierte lokale Comic-PNGs
+  ergänzen hohe Toque, Schnauzer, eigenständige Schulter-Ratte und drei Kulissen.
+  Die Mütze folgt dem bestehenden gefilterten Kopf; der Schnauzer nutzt Nase bzw.
+  Gesichtsschätzung, die Ratte gültige Schulterpunkte. Ohne Pose wird die Schulter
+  relativ zum Gesicht geschätzt; bei vorhandener Pose ohne gültige Schultern
+  wird die Ratte ausgelassen. Kopfverlust/Quellenwechsel entfernen Accessoires
+  gemeinsam mit der Kopfbedeckung. Aktuelle Stiftpixel werden zuletzt restauriert.
+  Die Weltwahl nutzt die bestehende Personenmaske in `_cut_out_player`; Erkennung
+  bleibt auf `f.clean`. Ohne aktive Freistellung bleibt das Kamerabild erhalten,
+  mit einem Hinweis in der Auswahl. Die Auswahlkarten zeigen passende Kulissen;
+  zwei zusätzliche Maus-/Dwell-Ziele schalten Welten und Chef-Extras persistent.
+  Acht Sprite- und sechs Zielbild-Cacheplätze vermeiden erneutes Laden/Skalieren
+  im normalen Betrieb. Keine neue Modellabhängigkeit oder Laufzeitgenerierung.
+  Reproduktion, Messwerte und Webcam-Grenzen: `docs/chef-outfit-worlds/`.
 - **Comic-Outfit-Auswahl (Ritter/Koch).** `outfits.py` hält einen zentralen Katalog
   aus Outfit-ID, Kopfbedeckung und zugehöriger Waffe. Astronaut bleibt Vorgabe;
   Ritter trägt generierten offenen Helm/Schwert, Koch Mütze/Löffel, `none` zeigt

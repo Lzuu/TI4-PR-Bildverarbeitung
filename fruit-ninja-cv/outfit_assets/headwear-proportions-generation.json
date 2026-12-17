@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-17",
+  "tool": "built-in image_gen.imagegen",
+  "mode": "edit",
+  "assets": [
+    {
+      "file": "chef-hat-balanced.png",
+      "reference": "chef-hat-tall.png",
+      "transparent_background": true,
+      "prompt": "Use case: precise-object-edit. Edit target: the attached existing French chef toque PNG for a webcam game. Create a replacement separate transparent sprite in exactly the same bright polished comic gaming style: dark burgundy outlines, ivory white cloth, cool gray cel shadows, restrained simple highlights. Correct its proportions: shorten the tall pleated shaft by roughly 25-30 percent and slightly widen the whole hat (about 7 percent). Keep recognizable tall French chef toque shape with gently puffed crown, vertical pleats and a fitted short headband. The total visible height should now be about 1.15 times the maximum visible width, rather than a very long narrow column. Front view, centered, straight symmetric headband with a flat lower edge suitable to anchor above a real forehead. Keep soft cartoon volume. Deliver ONLY the isolated hat; no head, no face, no character. Genuine transparent alpha surrounding it, NO glow, NO colored haze, NO shadow outside the object, NO backdrop or text. Keep the whole hat inside the canvas with clean modest transparent padding."
+    },
+    {
+      "file": "knight-helmet-compact.png",
+      "reference": "knight-helmet.png",
+      "transparent_background": true,
+      "prompt": "Use case: precise-object-edit. Edit target: existing open cartoon knight helmet PNG for a webcam game. Redesign only the helmet proportions to fit a real human face more naturally: compact rounded silver steel head shell, broader cheeks, much shorter chin guard and neck portion, small modest red feather crest. Preserve the existing polished bright comic game style, thick dark burgundy outlines, silver-gray cel shading and red crest. Front view symmetric wearable open knight helmet, NOT a long mask. A single LARGE genuinely TRANSPARENT oval face opening must occupy most of the shell, from brow to just below the chin. Face opening proportion approx width:height 0.78:1, centered horizontally; continuous OPEN aperture, no nose bar or visor across eyes. Thin side rims, shallow chin rim ending immediately below opening; no long neck, no chest armor. Overall solid shell excluding small feather should be only about 1.32 times the opening width and 1.28 times its height. Compact crest less than 20 percent of shell height. Deliver ONLY helmet sprite with transparent exterior AND transparent face opening, no face, no head, no mannequin, no interior colored fill, no glow, no shadow outside object, no text. Center with modest padding."
+    }
+  ],
+  "calibration": {
+    "helmet_opening": "Largest enclosed region with alpha <16 in original source: x358 y457 w559 h602; normalized to 1283x1226 source dimensions.",
+    "hat_band": "Normalized bottom-center of visible headband, source canvas1171x1343; local anchors are scaled once with cached sprite."
+  }
+}

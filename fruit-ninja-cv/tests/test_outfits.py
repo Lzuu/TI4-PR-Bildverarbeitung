@@ -18,23 +18,88 @@ def test_selection_pairs_and_settings_preserve_other_preferences(tmp_path):
         assert cameras.load_outfit(p) == kind
     assert json.loads(p.read_text())['zoom'] == 1.5
     assert outfits.CATALOG['knight'].weapon == 'knight-sword'
-    assert outfits.CATALOG['chef'].weapon == 'chef-spoon'
+    assert outfits.CATALOG['chef'].weapon == 'chef-knife'
 
 
 @pytest.mark.parametrize('kind',['knight','chef'])
-def test_generated_asset_alpha_and_head_preserves_real_face(kind):
+def test_generated_asset_alpha_and_head_preserves_real_eyes(kind):
     renderer = outfits.OutfitRenderer()
     raw = np.full((400,500,3),(80,140,200),np.uint8)
     cv2.circle(raw,(245,174),5,(20,30,40),-1)
     original = raw.copy()
     out = raw.copy()
-    renderer.draw_head(out,raw,kind,(210,130,80,100),None,now=1,source=0)
+    renderer.draw_head(out,raw,kind,(210,130,80,100),None,now=1,source=0,extras=False)
     assert np.array_equal(raw,original)
-    assert np.array_equal(out[155:210,230:270],raw[155:210,230:270])
+    assert np.array_equal(out[166:171,230:270],raw[166:171,230:270])
+    if kind=='knight':
+        assert np.any(out[185:215,230:270]!=raw[185:215,230:270])
+    else:
+        assert np.array_equal(out[155:210,230:270],raw[155:210,230:270])
     assert np.any(out != raw)
     asset = outfits.load_asset(outfits.CATALOG[kind].head)
     assert asset.image.shape[2] == 4 and asset.image[:,:,3].min() == 0
     assert asset.image[:,:,3].max() >= 250
+
+
+@pytest.mark.parametrize('kind',['chef','knight'])
+@pytest.mark.parametrize('size',[(45,60),(90,110),(120,165)])
+@pytest.mark.parametrize('angle',[-25,0,25])
+def test_headwear_material_proportions_and_opening_follow_face(monkeypatch,kind,size,angle):
+    """Check actual authored material bounds, independent of canvas padding/roll."""
+    from types import SimpleNamespace
+    w,h=size;face=(300,300,w,h)
+    raw=np.full((800,800,3),90,np.uint8)
+    renderer=outfits.OutfitRenderer()
+    renderer.tracker=SimpleNamespace(reset=lambda:None,_head=lambda *a,**kw:(face,angle))
+    drawn=[]
+    monkeypatch.setattr(outfits,'alpha_over',lambda frame,sprite,matrix:drawn.append((sprite,matrix)))
+    renderer.draw_head(raw.copy(),raw,kind,face,None,now=1,source=0,extras=False)
+    sprite,matrix=drawn[0]
+    bx,by,bw,bh=sprite.bounds
+    corners=np.float32([[[bx,by],[bx+bw,by],[bx+bw,by+bh],[bx,by+bh]]])
+    corners=cv2.transform(corners,matrix)[0]
+    radians=np.radians(angle)
+    undo=np.float32([[np.cos(radians),np.sin(radians)],[-np.sin(radians),np.cos(radians)]])
+    local=(corners-(300+w/2,300+h*.51))@undo.T
+    if kind=='chef':
+        assert 1.72*w <= np.ptp(local[:,0]) <= 1.85*w
+        assert np.ptp(local[:,1]) <= 1.4*h
+    else:
+        # A compact helmet ends close to the chin, not down on the chest.
+        assert local[:,1].max() <= .78*h
+        assert np.ptp(local[:,1]) <= 2.0*h  # including feather
+        meta=outfits.asset_meta(outfits.CATALOG[kind].head)
+        aperture=np.asarray(meta['eye_center'])
+        projected=cv2.transform(np.float32([[aperture]]),matrix)[0,0]
+        rotation=undo.T
+        expected=np.array((300+w/2,300+h*.51))+rotation@np.array((0,-h*.13))
+        assert np.allclose(projected,expected,atol=.1)
+
+
+def test_knight_slit_follows_valid_eyes_and_only_restores_slit(monkeypatch):
+    from types import SimpleNamespace
+    from test_pose_tracking import sample_pose
+    raw=np.full((500,600,3),(30,140,210),np.uint8)
+    frame=np.full_like(raw,70)
+    pose=sample_pose();pose.points[[2,5],:2]=((272,195),(304,199))
+    renderer=outfits.OutfitRenderer()
+    renderer.tracker=SimpleNamespace(reset=lambda:None,_head=lambda *a,**kw:((240,160,100,130),0))
+    matrices=[];original=outfits.alpha_over
+    copied=[];copy_to=cv2.copyTo
+    def restore(src,mask,dst):
+        copied.append(mask.copy());return copy_to(src,mask,dst)
+    monkeypatch.setattr(cv2,'copyTo',restore)
+    def draw(dst,sprite,matrix):
+        matrices.append(matrix);original(dst,sprite,matrix)
+    monkeypatch.setattr(outfits,'alpha_over',draw)
+    renderer.draw_head(frame,raw,'knight',(240,160,100,130),pose,now=1,source=0)
+    meta=outfits.asset_meta(outfits.CATALOG['knight'].head)
+    center=cv2.transform(np.float32([[meta['eye_center']]]),matrices[0])[0,0]
+    assert np.allclose(center,(288,197),atol=.1)
+    assert np.array_equal(frame[195:200,270:305],raw[195:200,270:305])
+    assert np.any(frame[225:260,270:310]!=raw[225:260,270:310])
+    # Face restoration must not paste a large original-image oval around the shell.
+    assert copied and cv2.boundingRect(copied[0])[3] <= 130*.25
 
 
 def test_head_loss_and_source_change_do_not_leave_floating_hat():
