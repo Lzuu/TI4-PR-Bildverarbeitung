@@ -16,7 +16,7 @@ States:
   PLAY       Slice thrown fruits with the pen (touch is enough), avoid bombs.
   GAME_OVER  Score + Top-3 leaderboard; dwell on Neustart / Startmenue / Quit.
 
-Keys: q quit | d mask (debug) | b (re)capture the empty background for space mode
+Keys: q quit | d debug view (camera + pen) | b (re)capture the empty background for space mode
 """
 
 import logging
@@ -45,6 +45,7 @@ from blade import Blade
 from challenge import ChallengeGame
 from game import Game
 from motion import StrokeTracker
+from pen_filter import PenFilter
 from utils import draw_text
 from logging_config import setup_logging
 from difficulty import LEVELS
@@ -277,6 +278,7 @@ def pen_for_mode(pen, bg_mode):
 
 
 PEN_HINT = "Gruener Stift geht nicht mit Greenscreen"
+DEBUG_WINDOW = "debug: Kamera + Stift (Taste d)"
 NOT_SAVED_HINT = "Gesicht konnte nicht gespeichert werden"
 
 
@@ -437,6 +439,37 @@ def _draw_settings_button(frame, rect, pen_color, is_open):
     draw_text(frame, f"Stiftfarbe: {pen_color.name}",
               (x + _s(40), y + bh // 2 + _s(7)), scale=0.6)
 
+
+def debug_label(raw, point, bridged):
+    """Status line of the debug window: what the tracker found in this frame."""
+    if raw is not None:
+        return f"Stift ({raw[0]}, {raw[1]}) -> gefiltert ({point[0]}, {point[1]})"
+    if bridged and point is not None:
+        return f"Aussetzer ueberbrueckt: halte ({point[0]}, {point[1]})"
+    return "kein Stift"
+
+
+def draw_debug_view(clean, mask, raw, point, bridged):
+    """Debug window (#148): a copy of the camera picture with the pen position marked.
+
+    Red cross: the tracker's raw measurement; green circle: the filtered point the game
+    uses (#146). The colour mask sits small in the top-right corner. ``clean`` is never
+    drawn on, it is the picture detection runs on.
+    """
+    view = clean.copy()
+    h, w = view.shape[:2]
+    if mask is not None:
+        k = config.DEBUG_MASK_SHRINK
+        mh, mw = h // k, w // k
+        small = cv2.resize(mask, (mw, mh), interpolation=cv2.INTER_AREA)
+        view[:mh, w - mw:] = cv2.cvtColor(small, cv2.COLOR_GRAY2BGR)
+        cv2.rectangle(view, (w - mw, 0), (w - 1, mh), (200, 200, 200), 1)
+    if point is not None:
+        cv2.circle(view, point, _s(12), config.DEBUG_POINT_COLOR, 2)
+    if raw is not None:
+        cv2.drawMarker(view, raw, config.DEBUG_RAW_COLOR, cv2.MARKER_CROSS, _s(20), 2)
+    draw_text(view, debug_label(raw, point, bridged), (_s(10), _s(30)), scale=0.6)
+    return view
 
 def draw_menu(frame, start_t, quit_t, sbtn, swatches, pen_color, settings_open,
               active, progress, point, player_t=None, player=None, blocked=(),
@@ -713,7 +746,8 @@ class Frame:
         self.now = now                # time.monotonic() right after the frame was read
         self.frame = None
         self.clean = None
-        self.point = None             # pen tip, or None when it is not seen
+        self.point = None             # pen tip (smoothed, held over short dropouts), or None
+        self.raw_point = None         # the tracker's own measurement in this frame
         self.pen_mask = None
         self.face_box = None
         self.face_checked = False     # a face detection already ran this frame (even if empty)
@@ -752,6 +786,7 @@ class GameLoop:
         self.sounds = sounds
         self.identifier = identifier
         self.tracker = MarkerTracker(point_mode=config.PEN_POINT)   # tip = lightsaber tip, cuts
+        self.pen_filter = PenFilter(config.WIDTH)   # smooths the point, bridges dropouts (#146)
         self.blade = Blade()
         self.motion = StrokeTracker(config.WIDTH)    # timestamped pen track for direction cuts
         self.play_mode = MODE_CLASSIC                # chosen in the start menu
@@ -853,7 +888,7 @@ class GameLoop:
             self._draw_outfit_head(f)
             self._run_screen(f)
             self._draw_status_text(f)
-            self._draw_debug_mask()
+            self._draw_debug_view(f)
             self._draw_saber(f)
             key = self._show(f)
             if self._handle_key(f, key):
@@ -950,7 +985,8 @@ class GameLoop:
         # perception first: one pen measurement per frame, used by suit, game and
         # drawing alike -- no stale mask from the previous frame (#41, CR-06)
         with self.stats.stage("track"):
-            f.point = self.tracker.track(f.clean)
+            f.raw_point = self.tracker.track(f.clean)
+        f.point = self.pen_filter(f.raw_point, f.now)
         f.pen_mask = self.tracker.pen_mask   # only the pen, not other objects of its colour
         # One face detection per frame, shared by suit, saber and the player scan
         # (#42, PERF-05). In FACE_SCAN the scan's own detection (with recognition)
@@ -1460,9 +1496,10 @@ class GameLoop:
                       else "YOLO-Modell nicht verfuegbar", (w // 2, int(h * 0.96)), scale=0.5,
                       color=(200, 200, 200) if loading else (80, 80, 255), center=True)
 
-    def _draw_debug_mask(self):
-        if self.show_mask and self.tracker.last_mask is not None:
-            cv2.imshow("mask (debug)", cv2.cvtColor(self.tracker.last_mask, cv2.COLOR_GRAY2BGR))
+    def _draw_debug_view(self, f):
+        if self.show_mask:
+            cv2.imshow(DEBUG_WINDOW, draw_debug_view(f.clean, self.tracker.last_mask, f.raw_point,
+                                                     f.point, self.pen_filter.bridged))
 
     def _draw_saber(self, f):
         """The pen as a lightsaber, on every screen (drawn last, like a cursor)."""
@@ -1525,9 +1562,9 @@ class GameLoop:
             logger.info("Perf overlay %s", "on" if self.show_perf else "off")
         elif key == ord("d"):
             self.show_mask = not self.show_mask
-            logger.info("Debug mask %s", "on" if self.show_mask else "off")
+            logger.info("Debug view %s", "on" if self.show_mask else "off")
             if not self.show_mask:
-                cv2.destroyWindow("mask (debug)")
+                cv2.destroyWindow(DEBUG_WINDOW)
         elif key == ord("b") and self.space_img is not None:
             self.bg_capture_at = time.monotonic() + config.BG_COUNTDOWN_SECONDS
             logger.info("Background (re)capture armed -- %.1fs countdown",

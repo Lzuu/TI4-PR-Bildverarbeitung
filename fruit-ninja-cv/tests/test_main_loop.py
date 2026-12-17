@@ -1004,3 +1004,26 @@ def test_greenscreen_mode_zooms_to_the_edges_of_the_screen(monkeypatch, tmp_path
         for x in (0, W - 1):                                              # no grey room left
             b, g, r = (int(v) for v in frame[60, x])
             assert g > 150 and b < 60 and r < 60
+
+
+# -- #146: the pen point is smoothed and short dropouts are bridged -------------------
+def _record_menu_points(monkeypatch):
+    import dwell
+    seen, original = [], dwell.DwellTracker.update
+
+    def recording(self, point, targets, *args, **kwargs):
+        seen.append(point)
+        return original(self, point, targets, *args, **kwargs)
+    monkeypatch.setattr(dwell.DwellTracker, "update", recording)
+    return seen
+
+
+def test_a_short_pen_dropout_keeps_the_last_point_in_the_loop(monkeypatch, tmp_path):
+    seen = _record_menu_points(monkeypatch)
+    pen, empty = with_pen(green_frame(), 300), green_frame()
+    run_loop(monkeypatch, tmp_path, FakeCamera([pen, pen, empty] + [empty] * 10), 13,
+             frame_interval=1 / 30, BG_MODE="greenscreen")
+    assert seen[1] is not None
+    assert seen[2] == seen[1]                     # one frame without pen: held
+    assert seen[-1] is None                       # a third of a second later: lost
+

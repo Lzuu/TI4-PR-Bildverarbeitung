@@ -47,6 +47,7 @@ Alle Befehle laufen in `fruit-ninja-cv/`.
 | `yolo_seg.py` | Personenmaske per YOLO, lädt erst bei Bedarf | `test_yolo_seg.py` |
 | `pose_tracking.py` | BlazePose-Gelenke, optischer Fluss | `test_pose_tracking.py`, `test_pose_models.py` |
 | `smoothing.py` | One-Euro-Filter für die Pose-Gelenke (zeitbasiert) | `test_smoothing.py` |
+| `pen_filter.py` | Stiftpunkt glätten (One-Euro), Aussetzer bis 0,1 s überbrücken (#146) | `test_pen_filter.py` |
 | `frame_pace.py` | typischer Bildabstand (Median); Altersgrenzen für Pose und YOLO-Maske wachsen bei niedriger Bildrate mit | `test_frame_pace.py` |
 | `suit.py`, `suit_rig.py` | Raumanzug: Stoff, Sprites, Helm | `test_suit.py`, `test_suit_rig.py` |
 | `suit_proportions.py` | Zentrales Teileprofil, tatsächliche Material-/Manschettenbreiten, begrenzte Handgeometrie (#109) | `test_suit_proportions.py` |
