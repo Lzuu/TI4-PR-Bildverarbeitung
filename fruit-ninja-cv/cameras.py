@@ -284,4 +284,3 @@ def save_outfit_options(path,world,extras):
     _update_setting(path,'outfit_world',bool(world))
     _update_setting(path,'chef_extras',bool(extras))
 
-
