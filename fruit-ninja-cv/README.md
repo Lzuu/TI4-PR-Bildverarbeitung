@@ -21,7 +21,16 @@ Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
   für Ritterkamm/Kochmütze etwas Platz über dem Kopf lassen.
   Die neuen PNGs werden lokal geladen, keine zusätzliche Installation/Generierung
   zur Laufzeit. Start unverändert mit `python main.py`. Vorschau ohne Kamera:
-  `python tools/preview_outfits.py`. [Bilder, Verfahren und Grenzen](../docs/comic-outfits/README.md).
+  `python tools/preview_outfits.py`. [Aktuelle Bilder, Verfahren und Grenzen](../docs/chef-outfit-worlds/README.md).
+- **Koch-Extras und Comic-Kulissen:** Der Koch trägt eine hohe französische Mütze,
+  einen Schnauzer und eine kleine Ratte auf der Schulter. In der Outfit-Auswahl
+  schaltet **Chef-Extras** Schnauzer/Ratte ein oder aus. **Welt: passend** wählt
+  Küche, Burghof oder Raumstation passend zum Outfit; **Welt: bisher** verwendet
+  wieder den bisherigen Hintergrund. Beide Schalter werden gespeichert.
+  Für Kulissen im Livebild muss die vorhandene Freistellung aktiv sein: im
+  Hintergrundmenü **Greenscreen** oder **YOLO** wählen, alternativ ein leeres
+  Referenzbild für den Normalmodus aufnehmen. Ohne Maske bleibt das Kamerabild
+  erhalten. Oben über dem Kopf Platz für die hohe Mütze lassen.
 - **Einheitliche Sprite-Anzugteile (#109):** Bei `SUIT_STYLE="rig"` verwenden
   Ärmel, Handschuhe, Beine und Stiefel ein gemeinsames Körpermaß. Manschetten
   werden aus den tatsächlichen Materialbreiten passend zum Nachbarteil berechnet;

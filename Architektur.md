@@ -59,6 +59,20 @@ Kamera ─► main (Loop, States, Input)
 5. `Game.draw` + `Blade.draw` + HUD zeichnen ins Frame; `main` zeigt es an.
 
 ## Architekturentscheidungen (ADR-Kurzform)
+- **Koch-Accessoires und Outfit-Kulissen.** Einmalig generierte lokale Comic-PNGs
+  ergänzen hohe Toque, Schnauzer, eigenständige Schulter-Ratte und drei Kulissen.
+  Die Mütze folgt dem bestehenden gefilterten Kopf; der Schnauzer nutzt Nase bzw.
+  Gesichtsschätzung, die Ratte gültige Schulterpunkte. Ohne Pose wird die Schulter
+  relativ zum Gesicht geschätzt; bei vorhandener Pose ohne gültige Schultern
+  wird die Ratte ausgelassen. Kopfverlust/Quellenwechsel entfernen Accessoires
+  gemeinsam mit der Kopfbedeckung. Aktuelle Stiftpixel werden zuletzt restauriert.
+  Die Weltwahl nutzt die bestehende Personenmaske in `_cut_out_player`; Erkennung
+  bleibt auf `f.clean`. Ohne aktive Freistellung bleibt das Kamerabild erhalten,
+  mit einem Hinweis in der Auswahl. Die Auswahlkarten zeigen passende Kulissen;
+  zwei zusätzliche Maus-/Dwell-Ziele schalten Welten und Chef-Extras persistent.
+  Acht Sprite- und sechs Zielbild-Cacheplätze vermeiden erneutes Laden/Skalieren
+  im normalen Betrieb. Keine neue Modellabhängigkeit oder Laufzeitgenerierung.
+  Reproduktion, Messwerte und Webcam-Grenzen: `docs/chef-outfit-worlds/`.
 - **Comic-Outfit-Auswahl (Ritter/Koch).** `outfits.py` hält einen zentralen Katalog
   aus Outfit-ID, Kopfbedeckung und zugehöriger Waffe. Astronaut bleibt Vorgabe;
   Ritter trägt generierten offenen Helm/Schwert, Koch Mütze/Löffel, `none` zeigt

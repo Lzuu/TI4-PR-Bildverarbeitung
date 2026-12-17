@@ -1,0 +1,36 @@
+{
+  "tool": "built-in image_gen.imagegen",
+  "date": "2026-12-17",
+  "assets": [
+    {
+      "name": "chef-hat-tall",
+      "prompt": "Use case: stylized-concept. Match a polished Fruit Ninja comic game: thick dark burgundy-charcoal outlines, bright bold cel-shading, simple glossy highlights, playful rounded forms, no photoreal textures, no text/logos/watermarks. One isolated VERY TALL classic French chef toque, approximately twice as tall as wide, elegant long vertically pleated white body and small puffy crown, broad fitted headband at base. Front orthographic symmetrical wearable cutout, no face/person/head. Warm ivory with cool blue-gray shadows. True transparent alpha background, no cast shadow or glow. Band width about 70% of full hat width, leave margins.",
+      "transparent": true
+    },
+    {
+      "name": "chef-moustache",
+      "prompt": "Use case: stylized-concept. Match a polished Fruit Ninja comic game: thick dark burgundy-charcoal outlines, bright bold cel-shading, simple glossy highlights, playful rounded forms, no photoreal textures, no text/logos/watermarks. One isolated dark chocolate brown curled French chef moustache, two symmetrical rounded lobes with small upward curled ends, wide and short silhouette. Front orthographic AR face accessory, no face, nose, mouth, head or other object. Genuine transparent alpha background, no shadow/glow.",
+      "transparent": true
+    },
+    {
+      "name": "shoulder-rat",
+      "prompt": "Use case: stylized-concept. Match a polished Fruit Ninja comic game: thick dark burgundy-charcoal outlines, bright bold cel-shading, simple glossy highlights, playful rounded forms, no photoreal textures, no text/logos/watermarks. One ORIGINAL cute small gray-blue cartoon kitchen rat, sitting upright in three-quarter front view, large round pink ears, friendly curious eyes, small pink nose, tiny paws resting at its base and long curled tail beside it. Charming shoulder companion for a chef, no clothing and no recognizable film character design. Whole isolated rat, feet/base horizontal, genuine transparent alpha background, no ground shadow/glow.",
+      "transparent": true
+    },
+    {
+      "name": "world-kitchen",
+      "prompt": "Use case: stylized-concept. Match a polished Fruit Ninja comic game: thick dark burgundy-charcoal outlines, bright bold cel-shading, simple glossy highlights, playful rounded forms, no photoreal textures, no text/logos/watermarks. A wide 16:9 cozy French restaurant kitchen game background, cream tiled walls, copper pans, warm wooden counters at the left and right, oven and herbs, inviting golden light. EMPTY central area with quiet simple tiled wall for a webcam player silhouette and flying fruit. Perspective interior, full-bleed opaque image, no people/animals, no words, no interface.",
+      "transparent": false
+    },
+    {
+      "name": "world-castle",
+      "prompt": "Use case: stylized-concept. Match a polished Fruit Ninja comic game: thick dark burgundy-charcoal outlines, bright bold cel-shading, simple glossy highlights, playful rounded forms, no photoreal textures, no text/logos/watermarks. A wide 16:9 cheerful medieval castle courtyard game background, rounded stone arches, red pennants without emblems, distant turrets and sunny blue sky, wooden barrels along sides, grass and cobblestones. EMPTY central space, quiet low-detail middle for a webcam player silhouette and flying fruit. Full-bleed opaque image, no people/animals, no words, no interface.",
+      "transparent": false
+    },
+    {
+      "name": "world-space",
+      "prompt": "Use case: stylized-concept. Match a polished Fruit Ninja comic game: thick dark burgundy-charcoal outlines, bright bold cel-shading, simple glossy highlights, playful rounded forms, no photoreal textures, no text/logos/watermarks. A wide 16:9 playful spaceship observation deck game background, rounded navy and cyan window frames along outer sides, broad central panoramic window showing deep indigo space, stylized distant stars and one small warm ringed planet near an edge. EMPTY uncluttered central area for a webcam astronaut silhouette and flying fruit. Full-bleed opaque image, no people, no words, no interface.",
+      "transparent": false
+    }
+  ]
+}

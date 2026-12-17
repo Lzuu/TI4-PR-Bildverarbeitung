@@ -21,5 +21,21 @@ an der tatsächlich erzeugten Öffnung geprüft. Grafikherkunft: für dieses Pro
 KI-generiert; keine externen Marken, Logos oder heruntergeladenen Charaktere.
 Keine neue Freigabe fremder Bildrechte oder exklusive Urheberschaft wird behauptet.
 
-Laden maximal 512 Pixel an der langen Seite, höchstens vier gecachte Sprites.
+## Koch- und Welten-Erweiterung
+
+Weitere einmalige Generierung am 17.12.2026 im gleichen Comicstil:
+
+- `chef-hat-tall.png`: hohe französische Kochmütze, ersetzt die bisherige Mütze im Katalog.
+- `chef-moustache.png`: geschwungener brauner Schnauzer, transparent.
+- `shoulder-rat.png`: eigenständige kleine Comic-Ratte, transparent; kein Filmcharakter.
+- `world-kitchen.png`, `world-castle.png`, `world-space.png`: vollständig deckende
+  Kulissen für Koch, Ritter und Astronaut, mit freier Spielfeldmitte.
+
+Die exakten sechs Prompts und Transparenzeinstellungen stehen in
+`chef-world-generation.json`. Die drei Accessoires sind separate RGBA-Dateien
+ohne eingebautes Gesicht. Die ursprüngliche Mütze bleibt als Quelldatei erhalten.
+
+Laden maximal 512 Pixel an der langen Seite, höchstens acht gecachte Sprites.
+Kulissen werden separat einmal geladen und proportional auf die Zielgröße
+zugeschnitten; bis zu sechs Zielbilder werden gecacht.
 Alle Assets werden lokal genutzt. Generierung ist kein Bestandteil des Spielstarts.

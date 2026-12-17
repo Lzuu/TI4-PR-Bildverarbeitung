@@ -293,6 +293,17 @@ def save_outfit(path, outfit):
     _update_setting(path,'outfit',outfit)
 
 
+def load_outfit_options(path=config.SETTINGS_FILE):
+    data=_load_settings(path)
+    return tuple(data.get(k) if isinstance(data.get(k),bool) else True
+                 for k in ('outfit_world','chef_extras'))
+
+
+def save_outfit_options(path,world,extras):
+    _update_setting(path,'outfit_world',bool(world))
+    _update_setting(path,'chef_extras',bool(extras))
+
+
 def load_zoom(path=config.SETTINGS_FILE):
     """Saved zoom factor (#144); None if never saved or not a sensible number."""
     value = _load_settings(path).get("zoom")

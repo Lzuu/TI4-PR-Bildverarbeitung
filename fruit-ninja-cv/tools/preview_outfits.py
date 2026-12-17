@@ -16,7 +16,7 @@ from tools.preview_suit import scene,label,measure
 
 
 def main():
-    out=ROOT.parent/'docs/comic-outfits'
+    out=ROOT.parent/'docs/chef-outfit-worlds'
     out.mkdir(parents=True,exist_ok=True)
     cv2.setNumThreads(1)
     rows=[]
@@ -26,7 +26,8 @@ def main():
         for i,angle in enumerate((-25,0,35)):
             raw,mask,pose,face,keep=scene('side',scale=.9,shift=(0,90))
             # Keep the real portrait; offset the tracked tip for different swings.
-            frame=raw.copy()
+            world=outfits.world_image(kind,raw.shape[1],raw.shape[0])
+            frame=np.where(mask[:,:,None]>0,raw,world)
             grip=np.asarray(lightsaber.pose_grips(pose)['r'],np.float32)
             direction=np.array((np.sin(np.radians(angle)),-np.cos(np.radians(angle))))
             saber=lightsaber.Saber(tuple(np.rint(grip+direction*230).astype(int)),
@@ -38,10 +39,12 @@ def main():
         rows.append(np.hstack(frames))
     cv2.imwrite(str(out/'outfits.png'),np.vstack(rows))
     raw,mask,pose,face,keep=scene('down',scale=.8,shift=(0,90))
-    panel=raw.copy()
+    panel=np.where(mask[:,:,None]>0,raw,outfits.world_image('chef',raw.shape[1],raw.shape[0]))
     outfits.OutfitRenderer().draw_head(panel,raw,'chef',face,pose,now=1,source=0)
     outfits.draw_panel(panel,'chef',2,.65)
     cv2.imwrite(str(out/'selection.png'),panel)
+    cv2.imwrite(str(out/'worlds.png'),np.hstack([label(outfits.world_image(k,480,270).copy(),k)
+                                               for k in ('chef','knight','astronaut')]))
     timings=[]
     for kind in ('knight','chef'):
         renderer=outfits.OutfitRenderer()

@@ -28,7 +28,7 @@ def test_generated_asset_alpha_and_head_preserves_real_face(kind):
     cv2.circle(raw,(245,174),5,(20,30,40),-1)
     original = raw.copy()
     out = raw.copy()
-    renderer.draw_head(out,raw,kind,(210,130,80,100),None,now=1,source=0)
+    renderer.draw_head(out,raw,kind,(210,130,80,100),None,now=1,source=0,extras=False)
     assert np.array_equal(raw,original)
     assert np.array_equal(out[155:210,230:270],raw[155:210,230:270])
     assert np.any(out != raw)
