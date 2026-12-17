@@ -1012,7 +1012,7 @@ class GameLoop:
                            matching_world=self.matching_world,extras=self.chef_extras)
         if self.matching_world and (self.bg_mode==background.MODE_OFF or
                 (self.bg_mode==background.MODE_NORMAL and self.reference is None)):
-            draw_text(f.frame,'Welt im Livebild: Hintergrund auf Greenscreen oder YOLO stellen',
+            draw_text(f.frame,'Welt im Livebild: BG_MODE in config.py pruefen; Normalmodus: Taste b',
                       (w//2,round(h*.37)),scale=.48,center=True)
 
     def _set_outfit(self, kind):

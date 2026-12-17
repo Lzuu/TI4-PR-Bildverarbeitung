@@ -59,6 +59,17 @@ Kamera ─► main (Loop, States, Input)
 5. `Game.draw` + `Blade.draw` + HUD zeichnen ins Frame; `main` zeigt es an.
 
 ## Architekturentscheidungen (ADR-Kurzform)
+- **Kompakte Comic-Kopfbedeckungen.** Zwei neue lokale Imagegen-Edits ersetzen
+  die zu lange Toque und den langen Ritterhelm im Katalog. Die Mütze ist auf
+  1,3 Gesichtshöhen begrenzt und 7 % breiter; ein expliziter Kopfbandanker
+  verhindert Abhängigkeit vom transparenten Canvasrand. Der Ritterhelm wird
+  anhand seiner neu vermessenen transparenten Öffnung auf Gesichtsmitte und
+  Gesichtsmaße abgebildet; der kurze Kinnschutz bleibt direkt am Kinn.
+  Die bestehenden Kopf-Filter/Quellenzustände bleiben aktiv. Materialgrenzen
+  und Öffnungsanker sind für drei Größen und drei Neigungen geprüft; das
+  Vorschauwerkzeug liefert zusätzlich `head-fit.png`. Abgleich mit #153
+  erhält dessen feste Kamera-/Hintergrundeinstellungen; Optionen für Welt
+  und Chef-Extras bleiben erhalten, Hinweise verweisen jetzt auf `config.py`.
 - **Koch-Accessoires und Outfit-Kulissen.** Einmalig generierte lokale Comic-PNGs
   ergänzen hohe Toque, Schnauzer, eigenständige Schulter-Ratte und drei Kulissen.
   Die Mütze folgt dem bestehenden gefilterten Kopf; der Schnauzer nutzt Nase bzw.

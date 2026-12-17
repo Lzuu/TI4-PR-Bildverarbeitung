@@ -25,7 +25,7 @@ Keine neue Freigabe fremder Bildrechte oder exklusive Urheberschaft wird behaupt
 
 Weitere einmalige Generierung am 17.12.2026 im gleichen Comicstil:
 
-- `chef-hat-tall.png`: hohe französische Kochmütze, ersetzt die bisherige Mütze im Katalog.
+- `chef-hat-tall.png`: erste hohe französische Kochmütze, als Edit-Quelle erhalten.
 - `chef-moustache.png`: geschwungener brauner Schnauzer, transparent.
 - `shoulder-rat.png`: eigenständige kleine Comic-Ratte, transparent; kein Filmcharakter.
 - `world-kitchen.png`, `world-castle.png`, `world-space.png`: vollständig deckende
@@ -34,6 +34,13 @@ Weitere einmalige Generierung am 17.12.2026 im gleichen Comicstil:
 Die exakten sechs Prompts und Transparenzeinstellungen stehen in
 `chef-world-generation.json`. Die drei Accessoires sind separate RGBA-Dateien
 ohne eingebautes Gesicht. Die ursprüngliche Mütze bleibt als Quelldatei erhalten.
+
+Proportionskorrektur: `chef-hat-balanced.png` ist die neu generierte, kürzere und
+leicht breitere Variante; `knight-helmet-compact.png` hat eine größere Öffnung,
+kleineren Kamm und kürzeren Kinnschutz. Beide ersetzen die vorherigen Grafiken
+im Katalog. Sie wurden als separate transparente Imagegen-Edits erzeugt, ohne
+nachträgliche Retusche der Quelldateien. Prompts: `headwear-proportions-generation.json`.
+Normierte Öffnungsmaße bzw. Kopfbandanker liegen in `anchors.json`.
 
 Laden maximal 512 Pixel an der langen Seite, höchstens acht gecachte Sprites.
 Kulissen werden separat einmal geladen und proportional auf die Zielgröße

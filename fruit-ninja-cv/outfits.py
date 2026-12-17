@@ -26,8 +26,8 @@ class Outfit:
 
 CATALOG = {
     'astronaut': Outfit('Astronaut',color=(255,220,80)),
-    'knight': Outfit('Ritter','knight-helmet','knight-sword',(60,210,255)),
-    'chef': Outfit('Koch','chef-hat-tall','chef-spoon',(70,165,240)),
+    'knight': Outfit('Ritter','knight-helmet-compact','knight-sword',(60,210,255)),
+    'chef': Outfit('Koch','chef-hat-balanced','chef-spoon',(70,165,240)),
     'none': Outfit('Ohne Outfit',color=(220,220,220)),
 }
 
@@ -65,7 +65,7 @@ def asset_meta(name):
     if sprite is None:
         return None
     h,w = sprite.image.shape[:2]
-    return {key:np.asarray(value,np.float32)*(w,h) if key in ('tip','grip','opening_center')
+    return {key:np.asarray(value,np.float32)*(w,h) if key in ('tip','grip','opening_center','band_anchor')
             else np.asarray(value,np.float32)*(w,h) if key == 'opening_size'
             else float(value)*w if key == 'reference_width' else value
             for key,value in data.items()}
@@ -124,7 +124,7 @@ class OutfitRenderer:
             return
         if kind == 'knight':
             center = meta['opening_center']
-            sx,sy = w*1.12/meta['opening_size'][0],h*1.10/meta['opening_size'][1]
+            sx,sy = w*1.08/meta['opening_size'][0],h*1.06/meta['opening_size'][1]
             target = np.array((x+w/2,y+h*.51))
             # Original camera pixels under the aperture, never a stored face image.
             mask = np.zeros(frame.shape[:2],np.uint8)
@@ -133,10 +133,9 @@ class OutfitRenderer:
             cv2.copyTo(original,mask,frame)
         else:
             # Toque headband sits just above the forehead; the face is not painted.
-            center = np.array((sprite.image.shape[1]/2,sprite.image.shape[0]*.96))
-            sx = w*1.65/(sprite.bounds[2])
-            sy = sx
-            sy = min(sy,h*1.8/max(1,sprite.bounds[3]))
+            center = meta['band_anchor']
+            sx = w*1.76/max(1,sprite.bounds[2])
+            sy = min(sx,h*1.30/max(1,sprite.bounds[3]))
             target = np.array((x+w/2,y+h*.10))
         radians = np.radians(angle)
         rotation = np.float32([[np.cos(radians),-np.sin(radians)],[np.sin(radians),np.cos(radians)]])

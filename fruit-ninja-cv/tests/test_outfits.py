@@ -37,6 +37,39 @@ def test_generated_asset_alpha_and_head_preserves_real_face(kind):
     assert asset.image[:,:,3].max() >= 250
 
 
+@pytest.mark.parametrize('kind',['chef','knight'])
+@pytest.mark.parametrize('size',[(45,60),(90,110),(120,165)])
+@pytest.mark.parametrize('angle',[-25,0,25])
+def test_headwear_material_proportions_and_opening_follow_face(monkeypatch,kind,size,angle):
+    """Check actual authored material bounds, independent of canvas padding/roll."""
+    from types import SimpleNamespace
+    w,h=size;face=(300,300,w,h)
+    raw=np.full((800,800,3),90,np.uint8)
+    renderer=outfits.OutfitRenderer()
+    renderer.tracker=SimpleNamespace(reset=lambda:None,_head=lambda *a,**kw:(face,angle))
+    drawn=[]
+    monkeypatch.setattr(outfits,'alpha_over',lambda frame,sprite,matrix:drawn.append((sprite,matrix)))
+    renderer.draw_head(raw.copy(),raw,kind,face,None,now=1,source=0,extras=False)
+    sprite,matrix=drawn[0]
+    bx,by,bw,bh=sprite.bounds
+    corners=np.float32([[[bx,by],[bx+bw,by],[bx+bw,by+bh],[bx,by+bh]]])
+    corners=cv2.transform(corners,matrix)[0]
+    radians=np.radians(angle)
+    undo=np.float32([[np.cos(radians),np.sin(radians)],[-np.sin(radians),np.cos(radians)]])
+    local=(corners-(300+w/2,300+h*.51))@undo.T
+    if kind=='chef':
+        assert 1.72*w <= np.ptp(local[:,0]) <= 1.85*w
+        assert np.ptp(local[:,1]) <= 1.4*h
+    else:
+        # A compact helmet ends close to the chin, not down on the chest.
+        assert local[:,1].max() <= .78*h
+        assert np.ptp(local[:,1]) <= 2.0*h  # including feather
+        meta=outfits.asset_meta(outfits.CATALOG[kind].head)
+        aperture=np.asarray(meta['opening_center'])
+        projected=cv2.transform(np.float32([[aperture]]),matrix)[0,0]
+        assert np.allclose(projected,(300+w/2,300+h*.51),atol=.1)
+
+
 def test_head_loss_and_source_change_do_not_leave_floating_hat():
     renderer = outfits.OutfitRenderer()
     raw = np.full((400,500,3),90,np.uint8)
