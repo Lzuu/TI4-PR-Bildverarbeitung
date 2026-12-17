@@ -112,15 +112,12 @@ def test_real_menu_selects_pairs_saves_and_resets_tracking(monkeypatch,tmp_path)
         original(loop,kind)
         loops.append((loop.outfit_id,loop.outfit_renderer.source,loop.suit_renderer.last_parts))
     monkeypatch.setattr(m.GameLoop,'_set_outfit',record)
-    def click(n,mouse):
-        if n==1:
-            x,y,_=m.outfit_target(m.config.WIDTH,m.config.HEIGHT)
+    def click(n,mouse):                       # the outfit circles sit in the menu itself (#158)
+        if n in (1,2,3,4):
+            idx={1:1,2:2,3:3,4:0}[n]
+            x,y,_=m.outfit_targets(m.config.WIDTH,m.config.HEIGHT)[idx]
             mouse(cv2.EVENT_LBUTTONDOWN,x,y,0,None)
-        if n in (2,3,4,5):
-            idx={2:1,3:2,4:3,5:0}[n]
-            x,y,_=outfits.targets(m.config.WIDTH,m.config.HEIGHT)[idx]
-            mouse(cv2.EVENT_LBUTTONDOWN,x,y,0,None)
-    run_loop(monkeypatch,tmp_path,FakeCamera([with_pen(green_frame(),200)]),7,on_frame=click,
+    run_loop(monkeypatch,tmp_path,FakeCamera([with_pen(green_frame(),200)]),6,on_frame=click,
              BG_MODE='greenscreen',SUIT_ENABLED=True,SABER_ENABLED=True,frame_interval=1/30)
     assert [r[0] for r in loops] == ['knight','chef','none','astronaut']
     assert all(r[1] is None and not r[2] for r in loops)
@@ -144,20 +141,26 @@ def test_custom_head_works_without_background_or_a_pen(monkeypatch,tmp_path):
     assert seen and all(seen)
 
 
-def test_camera_dwell_opens_and_selects_outfit_without_starting_game(monkeypatch,tmp_path):
+def test_pen_dwell_on_an_outfit_circle_selects_it_and_stays_in_the_menu(monkeypatch,tmp_path):
     import main as m
     from dwell import DwellTracker
     from loop_harness import FakeCamera,green_frame,with_pen,run_loop
     monkeypatch.setattr(m,'initial_state',lambda identifier:m.STATE_MENU)
-    x,y,_=m.outfit_target(m.config.WIDTH,m.config.HEIGHT)
-    choice=outfits.targets(m.config.WIDTH,m.config.HEIGHT)[2][:2]
-    points=[(40,40)]*3+[(x,y)]*6+[(40,40)]*3+[choice]*8
+    x,y,_=m.outfit_targets(m.config.WIDTH,m.config.HEIGHT)[1]          # Ritter
+    points=[(40,40)]*3+[(x,y)]*8
     frames=[with_pen(green_frame(),round(px),round(py)+30) for px,py in points]
     camera=FakeCamera(frames)
     monkeypatch.setattr(m,'DwellTracker',lambda hold:DwellTracker(hold,time_fn=lambda:camera.reads/30))
+    states=[]
+    original=m.GameLoop._menu_screen
+    def record(loop,f):
+        original(loop,f)
+        states.append(loop.state)
+    monkeypatch.setattr(m.GameLoop,'_menu_screen',record)
     run_loop(monkeypatch,tmp_path,camera,len(frames),BG_MODE='off',SUIT_ENABLED=False,
              SABER_ENABLED=False,DWELL_SECONDS=.05,frame_interval=1/30)
-    assert cameras.load_outfit(tmp_path/'settings.json') == 'chef'
+    assert cameras.load_outfit(tmp_path/'settings.json') == 'knight'
+    assert set(states) == {m.STATE_MENU}
     assert not (tmp_path/'hs.json').exists()
 
 

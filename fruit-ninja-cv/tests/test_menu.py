@@ -97,24 +97,59 @@ def test_next_camera_without_a_second_camera_is_none():
     assert m.next_camera([], 0) is None
 
 
-# -- #153: the outfit is a dwell circle like Start and Challenge ----------------------
-def test_outfit_circle_overlaps_no_other_menu_circle_and_fits_with_its_label():
-    w, h = config.WIDTH, config.HEIGHT
-    o = m.outfit_target(w, h)
-    for t in m.menu_targets(w, h, True):
-        assert _dist(o, t) > o[2] + t[2], (o, t)
-    label_y = o[1] + o[2] + m._s(26)
-    assert o[0] - o[2] >= 0 and o[0] + o[2] <= w and label_y <= h
+# -- #158: outfit choices right of Start, a small "Spieler wechseln" bottom right ------
+SCREENS = [(960, 540, 1.0), (1491, 932, 1.73), (1280, 720, 1.33)]
 
 
-def test_menu_draws_the_outfit_circle_with_its_name(monkeypatch):
-    texts = []
-    monkeypatch.setattr(m, "draw_text", lambda frame, text, *a, **k: texts.append(text))
+def _label_box(t):
+    """Where a circle's caption may be drawn: below the circle, about 50 px high."""
+    cx, cy, r = t
+    return (cx - m._s(60), cy + r, cx + m._s(60), cy + r + m._s(48))
+
+
+def _circle_hits_box(t, box):
+    cx, cy, r = t
+    x0, y0, x1, y1 = box
+    nx, ny = min(max(cx, x0), x1), min(max(cy, y0), y1)
+    return (cx - nx) ** 2 + (cy - ny) ** 2 < r * r
+
+
+@pytest.mark.parametrize("w,h,scale", SCREENS)
+def test_menu_circles_and_captions_do_not_collide(monkeypatch, w, h, scale):
+    monkeypatch.setattr(config, "SCALE", scale)
+    ts = m.menu_layout(w, h, True)
+    assert len(ts) == 4 + 4 + 1                 # Start, Quit, Challenge, Player, 4 outfits, extras
+    for i, a in enumerate(ts):
+        cx, cy, r = a
+        assert cx - r >= 0 and cx + r <= w and cy - r >= 0
+        assert _label_box(a)[3] <= h, a        # its caption still fits on screen
+        for b in ts[i + 1:]:
+            assert _dist(a, b) > a[2] + b[2], (a, b)
+    for i, a in enumerate(ts):
+        if i == m.MENU_PLAYER:                 # its name sits above, its caption is small
+            continue
+        for j, b in enumerate(ts):
+            if i != j:
+                assert not _circle_hits_box(b, _label_box(a)), (a, b)
+
+
+@pytest.mark.parametrize("w,h,scale", SCREENS)
+def test_outfits_sit_right_of_start_and_player_is_small_bottom_right(monkeypatch, w, h, scale):
+    monkeypatch.setattr(config, "SCALE", scale)
+    sx, sy, sr = m.menu_start_target(w, h)
+    outfit_ts = m.outfit_targets(w, h)
+    assert len(outfit_ts) == len(m.outfits.CATALOG)
+    assert all(x - r > sx + sr for x, y, r in outfit_ts)
+    px, py, pr = m.player_target(w, h)
+    assert pr < m.challenge_target(w, h)[2] / 2
+    assert px > w * 0.75 and py > h * 0.75
+
+
+def test_menu_layout_without_face_id_has_no_player_circle():
     w, h = config.WIDTH, config.HEIGHT
-    from colors import PINK
-    m.draw_menu(np.zeros((h, w, 3), np.uint8), m.menu_start_target(w, h), m.quit_target(w, h),
-                PINK, None, 0.0, None, outfit_t=m.outfit_target(w, h), outfit_label="Ritter")
-    assert "Outfit: Ritter" in texts
+    with_player = m.menu_layout(w, h, True)
+    without = m.menu_layout(w, h, False)
+    assert without == with_player[:3] + with_player[4:]
 
 
 def test_pen_missing_hint_sits_above_the_quit_circle(monkeypatch):

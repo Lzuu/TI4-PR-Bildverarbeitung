@@ -30,30 +30,34 @@ def test_chef_extras_face_band_and_shoulder_follow_pose():
     assert np.array_equal(lost,raw)
 
 
-def test_world_preferences_preserve_settings(tmp_path):
+def test_chef_extras_setting_preserves_outfit_and_ignores_old_world_switch(tmp_path):
     path=tmp_path/'settings.json'
+    path.write_text('{"outfit_world": false}',encoding='utf-8')   # written by #156, no longer read
     cameras.save_outfit(path,'chef')
-    cameras.save_outfit_options(path,False,False)
-    assert cameras.load_outfit_options(path)==(False,False)
+    assert cameras.load_chef_extras(path) is True                  # default: on
+    cameras.save_chef_extras(path,False)
+    assert cameras.load_chef_extras(path) is False
     assert cameras.load_outfit(path)=='chef'
 
 
-def test_panel_keeps_existing_selection_targets_and_adds_options():
-    ts=outfits.targets(960,540)
-    assert len(ts)==7
-    assert ts[4][0]==480  # existing OK target
-    frame=np.full((540,960,3),90,np.uint8)
-    outfits.draw_panel(frame,'chef',matching_world=True,extras=True)
+def test_menu_choices_show_every_outfit_and_the_extras_switch(monkeypatch):
+    texts=[]
+    monkeypatch.setattr(outfits,'draw_text',lambda frame,text,*a,**k:texts.append(text))
+    import main as m
+    w,h=960,540
+    frame=np.full((h,w,3),90,np.uint8)
+    outfits.draw_choices(frame,m.outfit_targets(w,h),m.extras_target(w,h),'chef',
+                         active=1,progress=.5,extras=False)
+    assert all(spec.label in texts for spec in outfits.CATALOG.values())
+    assert 'Koch-Extras: Aus' in texts
 
 
-@pytest.mark.parametrize('kind',['chef','knight','astronaut'])
-@pytest.mark.parametrize('matching',[True,False])
-def test_real_loop_composites_selected_world_and_preserves_camera(monkeypatch,tmp_path,kind,matching):
+@pytest.mark.parametrize('kind',['chef','knight','astronaut','none'])
+def test_backdrop_follows_the_outfit(monkeypatch,tmp_path,kind):
     import main as m
     from loop_harness import FakeCamera,green_frame,run_loop
     path=tmp_path/'settings.json'
     cameras.save_outfit(path,kind)
-    cameras.save_outfit_options(path,matching,True)
     monkeypatch.setattr(m,'initial_state',lambda identifier:m.STATE_MENU)
     original=m.background.composite_space
     seen=[]
@@ -67,31 +71,32 @@ def test_real_loop_composites_selected_world_and_preserves_camera(monkeypatch,tm
              BG_MODE='greenscreen',SUIT_ENABLED=False,SABER_ENABLED=False)
     assert seen
     selected=outfits.world_image(kind,m.config.WIDTH,m.config.HEIGHT)
+    others=[outfits.world_image(k,m.config.WIDTH,m.config.HEIGHT) for k in ('chef','knight','astronaut')]
     for world,back,person,before in seen:
-        assert np.array_equal(world,selected) == matching
+        if selected is None:                    # no outfit: the usual space backdrop
+            assert not any(np.array_equal(world,o) for o in others)
+        else:
+            assert np.array_equal(world,selected)
         assert np.array_equal(back,world[0,-1])
         assert np.array_equal(person,before)
 
 
-def test_real_menu_toggles_options_saves_and_closes(monkeypatch,tmp_path):
+def test_menu_extras_switch_toggles_saves_and_stays_in_the_menu(monkeypatch,tmp_path):
     import main as m
     from loop_harness import FakeCamera,green_frame,run_loop
     monkeypatch.setattr(m,'initial_state',lambda identifier:m.STATE_MENU)
     states=[]
-    original=m.GameLoop._outfit_screen
+    original=m.GameLoop._menu_screen
     def record(loop,f):
         original(loop,f)
-        states.append((loop.matching_world,loop.chef_extras,loop.outfit_open))
-    monkeypatch.setattr(m.GameLoop,'_outfit_screen',record)
+        states.append((loop.chef_extras,loop.state))
+    monkeypatch.setattr(m.GameLoop,'_menu_screen',record)
     def click(n,mouse):
-        if n==1:
-            x,y,_=m.outfit_target(m.config.WIDTH,m.config.HEIGHT)
+        if n in (1,3):
+            x,y,_=m.extras_target(m.config.WIDTH,m.config.HEIGHT)
             mouse(cv2.EVENT_LBUTTONDOWN,x,y,0,None)
-        elif n in (2,3,4):
-            x,y,_=outfits.targets(m.config.WIDTH,m.config.HEIGHT)[{2:5,3:6,4:4}[n]]
-            mouse(cv2.EVENT_LBUTTONDOWN,x,y,0,None)
-    run_loop(monkeypatch,tmp_path,FakeCamera([green_frame()]),6,on_frame=click,
+    run_loop(monkeypatch,tmp_path,FakeCamera([green_frame()]),3,on_frame=click,
              BG_MODE='off',SUIT_ENABLED=False,SABER_ENABLED=False)
-    assert (False,True,True) in states
-    assert states[-1]==(False,False,False)
-    assert cameras.load_outfit_options(tmp_path/'settings.json')==(False,False)
+    assert [s[0] for s in states]==[True,False,False]
+    assert all(s[1]==m.STATE_MENU for s in states)
+    assert cameras.load_chef_extras(tmp_path/'settings.json') is False
