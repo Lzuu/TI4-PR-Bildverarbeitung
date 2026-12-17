@@ -114,8 +114,8 @@ def test_real_menu_selects_pairs_saves_and_resets_tracking(monkeypatch,tmp_path)
     monkeypatch.setattr(m.GameLoop,'_set_outfit',record)
     def click(n,mouse):
         if n==1:
-            x,y,w,h=outfits.button(m.config.WIDTH,m.config.HEIGHT)
-            mouse(cv2.EVENT_LBUTTONDOWN,x+w//2,y+h//2,0,None)
+            x,y,_=m.outfit_target(m.config.WIDTH,m.config.HEIGHT)
+            mouse(cv2.EVENT_LBUTTONDOWN,x,y,0,None)
         if n in (2,3,4,5):
             idx={2:1,3:2,4:3,5:0}[n]
             x,y,_=outfits.targets(m.config.WIDTH,m.config.HEIGHT)[idx]
@@ -149,9 +149,9 @@ def test_camera_dwell_opens_and_selects_outfit_without_starting_game(monkeypatch
     from dwell import DwellTracker
     from loop_harness import FakeCamera,green_frame,with_pen,run_loop
     monkeypatch.setattr(m,'initial_state',lambda identifier:m.STATE_MENU)
-    x,y,w,h=outfits.button(m.config.WIDTH,m.config.HEIGHT)
+    x,y,_=m.outfit_target(m.config.WIDTH,m.config.HEIGHT)
     choice=outfits.targets(m.config.WIDTH,m.config.HEIGHT)[2][:2]
-    points=[(40,40)]*3+[(x+w//2,y+h//2)]*6+[(40,40)]*3+[choice]*8
+    points=[(40,40)]*3+[(x,y)]*6+[(40,40)]*3+[choice]*8
     frames=[with_pen(green_frame(),round(px),round(py)+30) for px,py in points]
     camera=FakeCamera(frames)
     monkeypatch.setattr(m,'DwellTracker',lambda hold:DwellTracker(hold,time_fn=lambda:camera.reads/30))

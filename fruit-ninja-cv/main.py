@@ -248,6 +248,11 @@ MODE_CHALLENGE = "challenge"
 MENU_START, MENU_QUIT, MENU_CHALLENGE, MENU_PLAYER = 0, 1, 2, 3    # order of the dwell targets
 
 
+def outfit_target(w, h):
+    """'Outfit' circle bottom right, below 'Spieler wechseln' (#153); opens the outfit choice."""
+    return (int(w * 0.82), int(h * 0.80), _s(55))
+
+
 def challenge_target(w, h):
     """'Challenge' circle, left of the Start circle (the player circle is on the right)."""
     return (int(w * 0.18), int(h * 0.38), _s(80))
@@ -369,7 +374,8 @@ def draw_debug_view(clean, mask, raw, point, bridged):
     return view
 
 def draw_menu(frame, start_t, quit_t, pen_color, active, progress, point, player_t=None,
-              player=None, challenge_t=None):
+              player=None, challenge_t=None, outfit_t=None, outfit_label=None,
+              outfit_color=(200, 200, 200), outfit_active=False):
     _dim(frame)
     h, w = frame.shape[:2]
     draw_text(frame, "FRUIT NINJA CV", (w // 2, int(h * 0.16)), scale=1.4,
@@ -388,8 +394,12 @@ def draw_menu(frame, start_t, quit_t, pen_color, active, progress, point, player
             px, py, pr = player_t
             draw_text(frame, face_id.display_name(player), (px, py - pr - _s(22)),
                       scale=0.7, color=(0, 215, 255), center=True)
+    if outfit_t is not None:
+        _draw_circle_option(frame, outfit_t, outfit_color, f"Outfit: {outfit_label}",
+                            outfit_active, progress)
     if not _draw_pen_marker(frame, point):
-        draw_text(frame, "Stift nicht erkannt", (w // 2, int(h * 0.74)),
+        qx, qy, qr = quit_t                       # just above the Quit circle, not across it
+        draw_text(frame, "Stift nicht erkannt", (qx, qy - qr - _s(14)),
                   scale=0.6, color=(80, 80, 255), center=True)
 
 
@@ -971,15 +981,18 @@ class GameLoop:
         player_t = player_target(w, h) if self.identifier else None
         challenge_t = challenge_target(w, h)
         targets = menu_targets(w, h, self.identifier is not None)
-        ox,oy,ow,oh = outfits.button(w,h)
-        targets.append((ox+ow//2,oy+oh//2,min(ow,oh)//2))
+        outfit_t = outfit_target(w, h)
+        targets.append(outfit_t)                  # always the last target
         active, progress, confirmed = self.dwell.update(f.point, targets)
-        draw_menu(f.frame, start_t, quit_t, self.pen_color, active, progress, f.point,
-                  player_t, self.player if self.identifier else None, challenge_t=challenge_t)
+        outfit = outfits.CATALOG[self.outfit_id]
+        draw_menu(f.frame, start_t, quit_t, self.pen_color,
+                  None if active == len(targets) - 1 else active, progress, f.point,
+                  player_t, self.player if self.identifier else None, challenge_t=challenge_t,
+                  outfit_t=outfit_t, outfit_label=outfit.label, outfit_color=outfit.color,
+                  outfit_active=active == len(targets) - 1)
         if self.hint_text and time.time() < self.hint_until:
             draw_text(f.frame, self.hint_text, (config.WIDTH // 2, int(config.HEIGHT * 0.68)),
                       scale=0.6, color=(80, 80, 255), center=True)
-        outfits.draw_button(f.frame,self.outfit_id)
         if confirmed == len(targets)-1:
             self.outfit_open = True
             self.dwell.reset(require_exit=True)
@@ -1011,9 +1024,9 @@ class GameLoop:
         logger.info('Outfit selected: %s',self.outfit_id)
 
     def _menu_clicks(self):
-        """A mouse click in the menu: only the outfit tile is clickable (#152, #153)."""
+        """A mouse click in the menu: only the outfit circle is clickable (#152, #153)."""
         w, h = config.WIDTH, config.HEIGHT
-        if self.click is not None and _in_rect(self.click, outfits.button(w, h)):
+        if self.click is not None and _hit(self.click, outfit_target(w, h)):
             self.outfit_open = True
             self.dwell.reset(require_exit=True)
         self.click = None

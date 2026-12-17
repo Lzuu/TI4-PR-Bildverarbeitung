@@ -161,21 +161,9 @@ class OutfitRenderer:
         return True
 
 
-def button(w,h):
-    s=config.SCALE
-    return (w-round(280*s),h-round(186*s),round(260*s),round(48*s))
-
-
 def targets(w,h):
     r=round(min(w*.085,h*.13))
     return [(round(w*x),round(h*.64),r) for x in (.14,.38,.62,.86)]+[(w//2,round(h*.88),round(28*config.SCALE))]
-
-
-def draw_button(frame,kind):
-    h,w=frame.shape[:2];x,y,bw,bh=button(w,h)
-    cv2.rectangle(frame,(x,y),(x+bw,y+bh),(45,38,33),-1)
-    cv2.rectangle(frame,(x,y),(x+bw,y+bh),CATALOG[kind].color,2)
-    draw_text(frame,'Outfit: '+CATALOG[kind].label,(x+12*config.SCALE,y+31*config.SCALE),scale=.6)
 
 
 def draw_panel(frame,kind,active=None,progress=0):

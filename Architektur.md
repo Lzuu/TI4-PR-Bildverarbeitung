@@ -1047,7 +1047,13 @@ Kamera ─► main (Loop, States, Input)
     startet einen laufenden Gesichtsscan neu), `z` schaltet den Greenscreen-Zoom aus
     (volles Kamerabild) und wieder an (Ränder werden neu gemessen). Beides erhöht
     `mode_session`, weil sich die Bildgeometrie ändert.
-  - *Bleibt:* die Outfit-Kachel (#152). Die Modi `normal`, `yolo` und `off` bleiben im
+  - *Outfit als Kreis:* Die Outfit-Kachel aus #152 war ein Rechteck für die Maus; der Stift
+    zählte nur in einem kleinen Kreis in ihrer Mitte, ohne Ladering. Jetzt ist sie ein
+    Verweilkreis wie Start und Challenge (`outfit_target`, unten rechts unter „Spieler
+    wechseln“, Beschriftung „Outfit: <Name>“ in der Outfit-Farbe); ein Mausklick in den
+    Kreis öffnet die Auswahl weiterhin. `outfits.button`/`draw_button` sind entfernt.
+    Der Hinweis „Stift nicht erkannt“ steht über dem Quit-Kreis statt quer darüber.
+  - *Bleibt:* die Outfit-Auswahl selbst (#152). Die Modi `normal`, `yolo` und `off` bleiben im
     Code und sind über `config.BG_MODE` erreichbar; nur die Auswahl im Spiel entfällt.
     `zoom_view` kann weiter verkleinern und vergrößern, das Spiel nutzt nur noch 100 %.
   - *Entfernt:* Kachel-Layout und -Zeichnen (`settings_button`, `color_swatches`,

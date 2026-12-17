@@ -95,3 +95,34 @@ def test_next_camera_cycles_through_the_found_cameras():
 def test_next_camera_without_a_second_camera_is_none():
     assert m.next_camera([1], 1) is None
     assert m.next_camera([], 0) is None
+
+
+# -- #153: the outfit is a dwell circle like Start and Challenge ----------------------
+def test_outfit_circle_overlaps_no_other_menu_circle_and_fits_with_its_label():
+    w, h = config.WIDTH, config.HEIGHT
+    o = m.outfit_target(w, h)
+    for t in m.menu_targets(w, h, True):
+        assert _dist(o, t) > o[2] + t[2], (o, t)
+    label_y = o[1] + o[2] + m._s(26)
+    assert o[0] - o[2] >= 0 and o[0] + o[2] <= w and label_y <= h
+
+
+def test_menu_draws_the_outfit_circle_with_its_name(monkeypatch):
+    texts = []
+    monkeypatch.setattr(m, "draw_text", lambda frame, text, *a, **k: texts.append(text))
+    w, h = config.WIDTH, config.HEIGHT
+    from colors import PINK
+    m.draw_menu(np.zeros((h, w, 3), np.uint8), m.menu_start_target(w, h), m.quit_target(w, h),
+                PINK, None, 0.0, None, outfit_t=m.outfit_target(w, h), outfit_label="Ritter")
+    assert "Outfit: Ritter" in texts
+
+
+def test_pen_missing_hint_sits_above_the_quit_circle(monkeypatch):
+    spots = {}
+    monkeypatch.setattr(m, "draw_text", lambda frame, text, org, *a, **k: spots.setdefault(text, org))
+    w, h = config.WIDTH, config.HEIGHT
+    from colors import PINK
+    m.draw_menu(np.zeros((h, w, 3), np.uint8), m.menu_start_target(w, h), m.quit_target(w, h),
+                PINK, None, 0.0, None)
+    qx, qy, qr = m.quit_target(w, h)
+    assert spots["Stift nicht erkannt"][1] < qy - qr       # baseline above the circle
