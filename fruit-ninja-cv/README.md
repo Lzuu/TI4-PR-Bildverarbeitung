@@ -9,11 +9,10 @@ Projekt im Modul **Bildverarbeitung** (TI, Semester 4 – HS Albstadt-Sigmaringe
 Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
 
 ## Features
-- **Comic-Outfits:** Im Startmenü rechts **„Outfit“** anklicken oder den Stift auf
-  den Schalter halten. **Astronaut + Lichtschwert**, **Ritterhelm + Schwert**,
-  **Kochmütze + Küchenmesser** oder **Ohne Outfit** wählen und mit **OK** schließen.
-  Karten sind per Maus oder Stift-Dwell auswählbar; die Wahl wird gespeichert und
-  bleibt über Runden hinweg aktiv. Oben bleibt die Live-Vorschau sichtbar.
+- **Comic-Outfits:** Im Startmenü rechts neben **Start** liegen vier Kreise:
+  **Astronaut + Lichtschwert**, **Ritterhelm + Schwert**, **Kochmütze + Küchenmesser**
+  und **Ohne Outfit**. Den Stift in einen Kreis halten (wie bei Start) oder ihn
+  anklicken; die Wahl gilt sofort, wird gespeichert und bleibt über Runden aktiv.
   Ritter/Koch nutzen echte Kleidung und neue Comic-Kopfbedeckungen; der bestehende
   Astronaut bleibt erhalten; Nur-Helm/Vollanzug steht in `config.SUIT_HELMET_ONLY`.
   Grafikwahl ändert keine Punkte, Schnittgeste oder Trefferreichweite;
@@ -23,10 +22,10 @@ Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
   zur Laufzeit. Start unverändert mit `python main.py`. Vorschau ohne Kamera:
   `python tools/preview_outfits.py`. [Aktuelle Bilder, Verfahren und Grenzen](../docs/chef-outfit-worlds/README.md).
 - **Koch-Extras und Comic-Kulissen:** Der Koch trägt eine hohe französische Mütze,
-  einen Schnauzer und eine kleine Ratte auf der Schulter. In der Outfit-Auswahl
-  schaltet **Chef-Extras** Schnauzer/Ratte ein oder aus. **Welt: passend** wählt
-  Küche, Burghof oder Raumstation passend zum Outfit; **Welt: bisher** verwendet
-  wieder den bisherigen Hintergrund. Beide Schalter werden gespeichert.
+  einen Schnauzer und eine kleine Ratte auf der Schulter. Ist der Koch gewählt,
+  erscheint unter den Outfits der kleine Kreis **Koch-Extras**; er schaltet Schnauzer
+  und Ratte ein oder aus (gespeichert). Die Kulisse folgt dem Outfit: Küche, Burghof
+  oder Raumstation; **Ohne Outfit** behält den bisherigen Weltraum.
   Für Kulissen im Livebild muss die vorhandene Freistellung aktiv sein:
   `config.BG_MODE` auf `greenscreen` (Standard) oder `yolo` setzen, alternativ
   im Normalmodus mit Taste `b` ein leeres Referenzbild aufnehmen. Ohne Maske
@@ -292,7 +291,8 @@ Beispiel `Cut ok: direction=right speed=2.10 deviation=8`.
 |---|---|---:|---:|---:|
 | (noch nicht durchgeführt) | | | | |
 
-> Alle In-Game-Auswahlen laufen über den Stift (Dwell), die Outfit-Kachel auch per Maus.
+> Alle In-Game-Auswahlen laufen über den Stift (Dwell), auch die Outfit-Kreise rechts neben Start
+> und „Spieler wechseln“ unten rechts.
 > Tasten: `q` Beenden, `d` Debug-Fenster, `k` nächste Kamera, `z` Greenscreen-Zoom,
 > `p` Frame-Zeiten (FPS, Median/P95 je Stufe) im Bild ein-/ausblenden. Dieselben
 > Werte stehen alle 10 s in `logs/fruit-ninja.log` und in `logs/perf.csv`.

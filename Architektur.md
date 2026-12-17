@@ -1085,7 +1085,13 @@ Kamera ─► main (Loop, States, Input)
     startet einen laufenden Gesichtsscan neu), `z` schaltet den Greenscreen-Zoom aus
     (volles Kamerabild) und wieder an (Ränder werden neu gemessen). Beides erhöht
     `mode_session`, weil sich die Bildgeometrie ändert.
-  - *Bleibt:* die Outfit-Kachel (#152). Die Modi `normal`, `yolo` und `off` bleiben im
+  - *Outfit als Kreis:* Die Outfit-Kachel aus #152 war ein Rechteck für die Maus; der Stift
+    zählte nur in einem kleinen Kreis in ihrer Mitte, ohne Ladering. Jetzt ist sie ein
+    Verweilkreis wie Start und Challenge (`outfit_target`, unten rechts unter „Spieler
+    wechseln“, Beschriftung „Outfit: <Name>“ in der Outfit-Farbe); ein Mausklick in den
+    Kreis öffnet die Auswahl weiterhin. `outfits.button`/`draw_button` sind entfernt.
+    Der Hinweis „Stift nicht erkannt“ steht über dem Quit-Kreis statt quer darüber.
+  - *Bleibt:* die Outfit-Auswahl selbst (#152). Die Modi `normal`, `yolo` und `off` bleiben im
     Code und sind über `config.BG_MODE` erreichbar; nur die Auswahl im Spiel entfällt.
     `zoom_view` kann weiter verkleinern und vergrößern, das Spiel nutzt nur noch 100 %.
   - *Entfernt:* Kachel-Layout und -Zeichnen (`settings_button`, `color_swatches`,
@@ -1093,6 +1099,26 @@ Kamera ─► main (Loop, States, Input)
     `pen_allowed`/`pen_for_mode` (Grün und Greenscreen können nicht mehr gemischt
     gewählt werden), `next_zoom`, `background.next_mode`/`MODE_LABELS` und die
     Lade-/Speicherfunktionen für Hintergrund, Anzug und Zoom in `cameras.py`.
+- **Outfit-Wahl direkt im Startmenü, Kulisse folgt dem Outfit (17.12.2026, #158).** Das
+  eigene Outfit-Panel (#152, #156) und der Outfit-Kreis aus #157 entfallen. Rechts neben
+  Start liegen vier Verweilkreise in einem 2×2-Block (`outfit_targets`, Reihenfolge wie
+  `outfits.CATALOG`), darunter ein kleiner Schalter „Koch-Extras“ (`extras_target`). Den
+  Schalter gibt es nur, solange der Koch gewählt ist; sonst ist er weder sichtbar noch ein
+  Verweilziel, damit keine unsichtbare Stelle im Menü etwas umschaltet.
+  `menu_layout` hängt beide an `menu_targets` an, damit die `MENU_*`-Indizes gleich
+  bleiben; `_menu_screen` wertet Treffer ab dem ersten Outfit-Kreis als Outfit-Wahl
+  (`_menu_outfit_choice`) und bleibt im Menü. Mausklicks zählen nur auf diesen Kreisen.
+  Jeder Kreis zeigt die Kulisse und die Kopfbedeckung des Outfits (`outfits.draw_choices`),
+  so sieht man vor der Wahl, was sich ändert.
+  - *Kulisse automatisch:* Der Schalter „Welt: passend/bisher“ aus #156 fällt weg. Astronaut
+    zeigt die Raumstation, Ritter den Burghof, Koch die Küche; „Ohne Outfit“ behält den
+    bisherigen Weltraum. Der Schlüssel `outfit_world` in `settings.json` wird nicht mehr
+    gelesen; `chef_extras` bleibt (`cameras.load_chef_extras`/`save_chef_extras`).
+  - *Spieler wechseln:* Der Kreis wird klein (Radius 30 statt 55) und sitzt unten rechts
+    wie ein Seitenmenü, der Spielername darüber. So ist rechts von Start Platz für die
+    Outfits.
+  - *Geprüft* wird das Layout bei 960×540, 1280×720 und 1491×932: Kein Kreis überlappt
+    einen anderen oder eine Beschriftung, alles bleibt im Bild (`test_menu.py`).
 
 - **Greenscreen-Maske zeitlich glätten (Flackern am Umriss).** Die Maske wird je
   Frame neu per Schwelle entschieden; Kamerarauschen und Belichtungsregelung lassen

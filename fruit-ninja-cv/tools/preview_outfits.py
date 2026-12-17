@@ -41,7 +41,10 @@ def main():
     raw,mask,pose,face,keep=scene('down',scale=.8,shift=(0,90))
     panel=np.where(mask[:,:,None]>0,raw,outfits.world_image('chef',raw.shape[1],raw.shape[0]))
     outfits.OutfitRenderer().draw_head(panel,raw,'chef',face,pose,now=1,source=0)
-    outfits.draw_panel(panel,'chef',2,.65)
+    import main                     # the menu layout lives there (#158)
+    ph,pw=panel.shape[:2]
+    outfits.draw_choices(panel,main.outfit_targets(pw,ph),main.extras_target(pw,ph),'chef',
+                         active=2,progress=.65)
     cv2.imwrite(str(out/'selection.png'),panel)
     cv2.imwrite(str(out/'worlds.png'),np.hstack([label(outfits.world_image(k,480,270).copy(),k)
                                                for k in ('chef','knight','astronaut')]))

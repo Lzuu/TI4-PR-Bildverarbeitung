@@ -239,13 +239,24 @@ def initial_state(identifier):
 
 
 def player_target(w, h):
-    """'Spieler wechseln' circle, right of the Start circle."""
-    return (int(w * 0.82), int(h * 0.38), _s(55))
+    """Small 'Spieler wechseln' circle in the bottom right corner, like a side menu (#158)."""
+    return (int(w * 0.91), int(h * 0.84), _s(30))
 
 
 MODE_CLASSIC = "classic"
 MODE_CHALLENGE = "challenge"
 MENU_START, MENU_QUIT, MENU_CHALLENGE, MENU_PLAYER = 0, 1, 2, 3    # order of the dwell targets
+
+
+def outfit_targets(w, h):
+    """One circle per outfit in a 2x2 block right of Start (#158), in ``outfits.CATALOG`` order."""
+    r = _s(42)
+    return [(int(w * x), int(h * y), r) for y in (0.27, 0.53) for x in (0.70, 0.86)]
+
+
+def extras_target(w, h):
+    """Small 'Koch-Extras' switch below the outfit block (#158)."""
+    return (int(w * 0.78), int(h * 0.76), _s(22))
 
 
 def challenge_target(w, h):
@@ -259,6 +270,13 @@ def menu_targets(w, h, with_player):
     if with_player:
         targets.append(player_target(w, h))
     return targets
+
+
+def menu_layout(w, h, with_player, extras=True):
+    """All dwell targets of the start menu: ``menu_targets``, the outfits, then -- only
+    while the chef is chosen -- the Koch-Extras switch."""
+    targets = menu_targets(w, h, with_player) + outfit_targets(w, h)
+    return targets + [extras_target(w, h)] if extras else targets
 
 
 def new_game(mode, difficulty, sounds):
@@ -321,13 +339,13 @@ def _draw_ring(frame, center, r, progress, color):
                     max(3, _s(8)), cv2.LINE_AA)
 
 
-def _draw_circle_option(frame, target, color, label, active, progress):
+def _draw_circle_option(frame, target, color, label, active, progress, label_scale=0.75):
     cx, cy, r = target
     cv2.circle(frame, (cx, cy), r, color, max(2, _s(3)), cv2.LINE_AA)
     if active:
         _draw_ring(frame, (cx, cy), r, progress, color)
-    draw_text(frame, label, (cx, cy + r + _s(26)), scale=0.75, color=color,
-              center=True)
+    draw_text(frame, label, (cx, cy + r + _s(26 * label_scale / 0.75)), scale=label_scale,
+              color=color, center=True)
 
 
 def _draw_pen_marker(frame, point):
@@ -383,13 +401,14 @@ def draw_menu(frame, start_t, quit_t, pen_color, active, progress, point, player
                             active == MENU_CHALLENGE, progress)
     if player_t is not None:
         _draw_circle_option(frame, player_t, (200, 200, 200), "Spieler wechseln",
-                            active == MENU_PLAYER, progress)
+                            active == MENU_PLAYER, progress, label_scale=0.5)
         if player is not None:
             px, py, pr = player_t
             draw_text(frame, face_id.display_name(player), (px, py - pr - _s(22)),
                       scale=0.7, color=(0, 215, 255), center=True)
     if not _draw_pen_marker(frame, point):
-        draw_text(frame, "Stift nicht erkannt", (w // 2, int(h * 0.74)),
+        qx, qy, qr = quit_t                       # just above the Quit circle, not across it
+        draw_text(frame, "Stift nicht erkannt", (qx, qy - qr - _s(14)),
                   scale=0.6, color=(80, 80, 255), center=True)
 
 
@@ -658,9 +677,8 @@ class GameLoop:
         logger.info("Background mode: %s", self.bg_mode)
         self.suit_on = not config.SUIT_HELMET_ONLY   # False: helmet only (#131, fixed #153)
         self.outfit_id = outfits.normalize(cameras.load_outfit(config.SETTINGS_FILE))
-        self.outfit_open = False
         self.outfit_renderer = outfits.OutfitRenderer()
-        self.matching_world,self.chef_extras=cameras.load_outfit_options(config.SETTINGS_FILE)
+        self.chef_extras = cameras.load_chef_extras(config.SETTINGS_FILE)
         logger.info("Suit: %s", "on" if self.suit_on else "helmet only")
         self.auto_zoom = config.ZOOM_GREEN_AUTO   # greenscreen edges set the zoom; key z (#153)
         self.green_span = None           # (camera, span): greenscreen edges set the zoom (#144)
@@ -831,8 +849,8 @@ class GameLoop:
             mask = self._player_mask(f)
             if mask is not None:
                 with self.stats.stage("composite"):
-                    world=(outfits.world_image(self.outfit_id,config.WIDTH,config.HEIGHT)
-                           if self.matching_world else None)
+                    # the backdrop follows the outfit; no outfit keeps space (#158)
+                    world = outfits.world_image(self.outfit_id, config.WIDTH, config.HEIGHT)
                     f.frame = background.composite_space(
                         f.frame, mask, self.space_img if world is None else world,
                         feather=1.5 if config.SUIT_ENABLED else 0.)
@@ -971,57 +989,44 @@ class GameLoop:
 
     def _menu_screen(self, f):
         w, h = config.WIDTH, config.HEIGHT
-        start_t, quit_t = menu_start_target(w, h), quit_target(w, h)
-        if self.outfit_open:
-            self._outfit_screen(f)
-            return
-        self._menu_clicks()
-        if self.outfit_open:
-            self._outfit_screen(f)
-            return
-
-        player_t = player_target(w, h) if self.identifier else None
-        challenge_t = challenge_target(w, h)
-        targets = menu_targets(w, h, self.identifier is not None)
-        ox,oy,ow,oh = outfits.button(w,h)
-        targets.append((ox+ow//2,oy+oh//2,min(ow,oh)//2))
+        with_player = self.identifier is not None
+        show_extras = self.outfit_id == "chef"    # the switch only means something for the chef
+        targets = menu_layout(w, h, with_player, extras=show_extras)
+        first_outfit = len(menu_targets(w, h, with_player))
+        outfit_ts = targets[first_outfit:first_outfit + len(outfits.CATALOG)]
         active, progress, confirmed = self.dwell.update(f.point, targets)
-        draw_menu(f.frame, start_t, quit_t, self.pen_color, active, progress, f.point,
-                  player_t, self.player if self.identifier else None, challenge_t=challenge_t)
+        if self.click is not None:                # mouse: only outfits and extras (#152, #158)
+            clicked = next((i for i, t in enumerate(targets) if _hit(self.click, t)), None)
+            if clicked is not None and clicked >= first_outfit:
+                confirmed = clicked
+            self.click = None
+        draw_menu(f.frame, targets[MENU_START], targets[MENU_QUIT], self.pen_color,
+                  active if active is not None and active < first_outfit else None, progress,
+                  f.point, targets[MENU_PLAYER] if with_player else None,
+                  self.player if with_player else None, challenge_t=targets[MENU_CHALLENGE])
+        outfits.draw_choices(f.frame, outfit_ts, targets[-1] if show_extras else None,
+                             self.outfit_id,
+                             active=None if active is None else active - first_outfit,
+                             progress=progress, extras=self.chef_extras)
         if self.hint_text and time.time() < self.hint_until:
             draw_text(f.frame, self.hint_text, (config.WIDTH // 2, int(config.HEIGHT * 0.68)),
                       scale=0.6, color=(80, 80, 255), center=True)
-        outfits.draw_button(f.frame,self.outfit_id)
-        if confirmed == len(targets)-1:
-            self.outfit_open = True
+        if confirmed is not None and confirmed >= first_outfit:
+            self._menu_outfit_choice(confirmed - first_outfit)
             self.dwell.reset(require_exit=True)
         else:
             self._menu_confirmed(f, confirmed)
 
-    def _outfit_screen(self, f):
-        h,w=f.frame.shape[:2]
-        targets=outfits.targets(w,h)
-        active,progress,confirmed=self.dwell.update(f.point,targets)
-        if self.click is not None:
-            confirmed=next((i for i,t in enumerate(targets) if _hit(self.click,t)),None)
-            self.click=None
-        if confirmed is not None:
-            if confirmed == 4:
-                self.outfit_open=False
-            elif confirmed in (5,6):
-                if confirmed==5:self.matching_world=not self.matching_world
-                else:self.chef_extras=not self.chef_extras
-                cameras.save_outfit_options(config.SETTINGS_FILE,self.matching_world,self.chef_extras)
-                logger.info('Outfit world=%s chef extras=%s',self.matching_world,self.chef_extras)
-            else:
-                self._set_outfit(tuple(outfits.CATALOG)[confirmed])
-            self.dwell.reset(require_exit=True)
-        outfits.draw_panel(f.frame,self.outfit_id,active,progress,
-                           matching_world=self.matching_world,extras=self.chef_extras)
-        if self.matching_world and (self.bg_mode==background.MODE_OFF or
-                (self.bg_mode==background.MODE_NORMAL and self.reference is None)):
-            draw_text(f.frame,'Welt im Livebild: BG_MODE in config.py pruefen; Normalmodus: Taste b',
-                      (w//2,round(h*.37)),scale=.48,center=True)
+    def _menu_outfit_choice(self, index):
+        """An outfit circle (0..3) or the Koch-Extras switch (4) in the start menu (#158)."""
+        kinds = tuple(outfits.CATALOG)
+        if index < len(kinds):
+            if kinds[index] != self.outfit_id:
+                self._set_outfit(kinds[index])
+            return
+        self.chef_extras = not self.chef_extras
+        cameras.save_chef_extras(config.SETTINGS_FILE, self.chef_extras)
+        logger.info("Chef extras: %s", "on" if self.chef_extras else "off")
 
     def _set_outfit(self, kind):
         self.outfit_id=outfits.normalize(kind)
@@ -1031,14 +1036,6 @@ class GameLoop:
         self.saber._reset()
         cameras.save_outfit(config.SETTINGS_FILE,self.outfit_id)
         logger.info('Outfit selected: %s',self.outfit_id)
-
-    def _menu_clicks(self):
-        """A mouse click in the menu: only the outfit tile is clickable (#152, #153)."""
-        w, h = config.WIDTH, config.HEIGHT
-        if self.click is not None and _in_rect(self.click, outfits.button(w, h)):
-            self.outfit_open = True
-            self.dwell.reset(require_exit=True)
-        self.click = None
 
     def _switch_camera(self):
         """Key k (#153): the next camera found at startup, remembered for the next start."""

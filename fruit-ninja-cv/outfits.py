@@ -200,33 +200,26 @@ class OutfitRenderer:
         return True
 
 
-def button(w,h):
+WEAPON_LABELS = {'astronaut':'Lichtschwert','knight':'Schwert','chef':'Kuechenmesser','none':'Stift'}
+
+
+def _ring(frame,x,y,r,progress):
+    cv2.ellipse(frame,(x,y),(r+4,r+4),-90,0,360*progress,(255,255,255),3,cv2.LINE_AA)
+
+
+def draw_choices(frame,targets,extras_target,kind,*,active=None,progress=0,extras=True):
+    """The outfit circles and the Koch-Extras switch in the start menu (#158).
+
+    ``targets`` holds one circle per outfit in ``CATALOG`` order; ``active`` is the index the
+    pen rests on (``len(targets)`` = the extras switch). ``extras_target`` is None while
+    the switch is hidden. Each circle previews the backdrop and head piece of its outfit.
+    """
     s=config.SCALE
-    return (w-round(280*s),h-round(186*s),round(260*s),round(48*s))
-
-
-def targets(w,h):
-    r=round(min(w*.085,h*.13))
-    return [(round(w*x),round(h*.64),r) for x in (.14,.38,.62,.86)]+[
-        (w//2,round(h*.88),round(28*config.SCALE)),
-        (round(w*.28),round(h*.88),round(24*config.SCALE)),
-        (round(w*.72),round(h*.88),round(24*config.SCALE))]
-
-
-def draw_button(frame,kind):
-    h,w=frame.shape[:2];x,y,bw,bh=button(w,h)
-    cv2.rectangle(frame,(x,y),(x+bw,y+bh),(45,38,33),-1)
-    cv2.rectangle(frame,(x,y),(x+bw,y+bh),CATALOG[kind].color,2)
-    draw_text(frame,'Outfit: '+CATALOG[kind].label,(x+12*config.SCALE,y+31*config.SCALE),scale=.6)
-
-
-def draw_panel(frame,kind,active=None,progress=0,*,matching_world=True,extras=True):
-    h,w=frame.shape[:2]
-    # Keep the upper live preview visible; cards occupy the lower half.
-    y0=round(h*.40)
-    roi=frame[y0:];roi[:]=(roi.astype(np.float32)*.25).astype(np.uint8)
-    draw_text(frame,'Outfit waehlen: Stift halten oder klicken',(w//2,round(h*.46)),scale=.7,center=True)
-    for i,((key,spec),(x,y,r)) in enumerate(zip(CATALOG.items(),targets(w,h))):
+    x0,y0,_=targets[0]
+    x1=targets[-1][0]
+    draw_text(frame,'Outfit',((x0+x1)//2,y0-targets[0][2]-round(12*s)),scale=.6,
+              color=(220,220,220),center=True)
+    for i,((key,spec),(x,y,r)) in enumerate(zip(CATALOG.items(),targets)):
         selected=key==kind
         cv2.circle(frame,(x,y),r,(45,40,35),-1,cv2.LINE_AA)
         world=world_image(key,2*r,2*r)
@@ -234,7 +227,8 @@ def draw_panel(frame,kind,active=None,progress=0,*,matching_world=True,extras=Tr
             mask=np.zeros((2*r,2*r),np.uint8)
             cv2.circle(mask,(r,r),r-2,255,-1,cv2.LINE_AA)
             cv2.copyTo(world,mask,frame[y-r:y+r,x-r:x+r])
-        cv2.circle(frame,(x,y),r,spec.color if selected else (130,130,130),3,cv2.LINE_AA)
+        cv2.circle(frame,(x,y),r,spec.color if selected else (130,130,130),
+                   max(2,round((4 if selected else 2)*s)),cv2.LINE_AA)
         sprite=load_asset(spec.head) if spec.head else None
         if key=='astronaut':
             sprite=load_assets()[0]['helmet']
@@ -243,25 +237,22 @@ def draw_panel(frame,kind,active=None,progress=0,*,matching_world=True,extras=Tr
             matrix=np.float32([[factor,0,x-sw*factor/2],[0,factor,y-sh*factor/2]])
             alpha_over(frame,sprite,matrix)
         else:
-            draw_text(frame,'A' if key=='astronaut' else '-',(x,y+10),scale=1,center=True)
-        draw_text(frame,spec.label,(x,y+r+22*config.SCALE),scale=.58,color=spec.color,center=True)
-        weapon_label={'astronaut':'Lichtschwert','knight':'Schwert','chef':'Kuechenmesser','none':'Stift'}[key]
-        draw_text(frame,weapon_label,(x,y+r+43*config.SCALE),scale=.43,color=(200,200,200),center=True)
+            draw_text(frame,'-',(x,y+round(10*s)),scale=1,center=True)
+        draw_text(frame,spec.label,(x,y+r+round(20*s)),scale=.55,
+                  color=spec.color if selected else (200,200,200),center=True)
+        draw_text(frame,WEAPON_LABELS[key],(x,y+r+round(38*s)),scale=.42,
+                  color=(170,170,170),center=True)
         if active==i:
-            cv2.ellipse(frame,(x,y),(r+5,r+5),-90,0,360*progress,(255,255,255),3,cv2.LINE_AA)
-    x,y,r=targets(w,h)[4]
-    cv2.circle(frame,(x,y),r,(65,85,65),-1,cv2.LINE_AA)
-    draw_text(frame,'OK',(x,y+7*config.SCALE),scale=.55,center=True)
-    if active==4:
-        cv2.ellipse(frame,(x,y),(r+4,r+4),-90,0,360*progress,(255,255,255),3,cv2.LINE_AA)
-    for i,text in ((5,'Welt: passend' if matching_world else 'Welt: bisher'),
-                   (6,'Chef-Extras: An' if extras else 'Chef-Extras: Aus')):
-        x,y,r=targets(w,h)[i]
-        cv2.circle(frame,(x,y),r,(70,65,50),-1,cv2.LINE_AA)
-        draw_text(frame,'W' if i==5 else '+',(x,y+8*config.SCALE),scale=.7,center=True)
-        draw_text(frame,text,(x,y+r+18*config.SCALE),scale=.43,center=True)
-        if active==i:
-            cv2.ellipse(frame,(x,y),(r+4,r+4),-90,0,360*progress,(255,255,255),3,cv2.LINE_AA)
+            _ring(frame,x,y,r,progress)
+    if extras_target is None:
+        return
+    x,y,r=extras_target
+    cv2.circle(frame,(x,y),r,(70,165,240) if extras else (70,65,50),-1,cv2.LINE_AA)
+    draw_text(frame,'+',(x,y+round(8*s)),scale=.7,center=True)
+    draw_text(frame,'Koch-Extras: An' if extras else 'Koch-Extras: Aus',(x,y+r+round(18*s)),
+              scale=.45,center=True)
+    if active==len(targets):
+        _ring(frame,x,y,r,progress)
 
 
 @lru_cache(maxsize=3)
