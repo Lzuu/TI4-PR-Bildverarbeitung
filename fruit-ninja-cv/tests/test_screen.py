@@ -102,14 +102,6 @@ def test_zoom_in_shows_the_centre_enlarged():
     assert abs(int(out[539, 959, 1]) - int(img[404, 719, 1])) <= 2
 
 
-def test_zoom_steps_are_clamped_at_both_ends():
-    steps = m.config.ZOOM_STEPS
-    assert m.next_zoom(1.0, +1) > 1.0 and m.next_zoom(1.0, -1) < 1.0
-    assert m.next_zoom(steps[0], -1) == steps[0] and m.next_zoom(steps[-1], +1) == steps[-1]
-    assert m.next_zoom(0.77, +1) in steps                 # an odd saved value snaps to a step
-
-
-
 def test_fit_to_span_zooms_until_the_screen_edges_are_the_picture_edges():
     img = _gradient()
     out, rect = m.fit_to_span(img, (200, 760, 40, 540), 960, 540)

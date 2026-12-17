@@ -1,22 +1,22 @@
 """Fruit Ninja CV -- entry point and game loop.
 
 The window opens in fullscreen and the whole layout + physics scale to the
-screen resolution (responsive). The app starts in a menu with the PINK pen
-active by default (only pink is tracked). You start by holding the pen on the
-"Start" circle (VR-style dwell). The pen colour is a *setting*: it is hidden
-behind a "Stiftfarbe" button and only shown when you open it (mouse click).
-With several cameras, a "Kamera" button lets you pick one the same way.
+screen resolution (responsive). You start by holding the pen on the "Start"
+circle (VR-style dwell). Pen colour (white ball), background (greenscreen) and
+suit (helmet only) are fixed in config.py, there is no menu tile for them (#153);
+only the outfit tile is clickable.
 
 States:
   FACE_SCAN  First screen: face into the circle -> known player is greeted,
              a new face is recorded (only if face identification is available).
   NAME_ENTRY A new player types their name with the pen (on-screen keyboard).
-  MENU       Start / Quit / Spieler wechseln (pen dwell); pen colour via mouse.
+  MENU       Start / Quit / Spieler wechseln / Outfit (pen dwell).
   DIFFICULTY Pick the difficulty (Einfach / Mittel / Schwer) by dwelling.
   PLAY       Slice thrown fruits with the pen (touch is enough), avoid bombs.
   GAME_OVER  Score + Top-3 leaderboard; dwell on Neustart / Startmenue / Quit.
 
-Keys: q quit | d debug view (camera + pen) | b (re)capture the empty background for space mode
+Keys: q quit | d debug view (camera + pen) | k next camera | z greenscreen zoom on/off
+      | b (re)capture the empty background for space mode
 """
 
 import logging
@@ -49,7 +49,7 @@ from pen_filter import PenFilter
 from utils import draw_text
 from logging_config import setup_logging
 from difficulty import LEVELS
-from colors import COLORS, DEFAULT as DEFAULT_PEN, GRUEN
+from colors import COLORS
 from dwell import DwellTracker
 from sound import SoundPlayer
 import cameras
@@ -203,16 +203,6 @@ def fit_to_span(img, span, w, h):
     return cv2.resize(img[top:top + ch, left:left + cw], (w, h)), (0, 0, w, h)
 
 
-def next_zoom(zoom, step):
-    """The next zoom step up (``step`` > 0) or down, clamped to ``config.ZOOM_STEPS``."""
-    steps = config.ZOOM_STEPS
-    if step > 0:
-        bigger = [s for s in steps if s > zoom + 1e-9]
-        return bigger[0] if bigger else steps[-1]
-    smaller = [s for s in steps if s < zoom - 1e-9]
-    return smaller[-1] if smaller else steps[0]
-
-
 def clip_to_view(mask, view):
     """Nothing outside the camera picture belongs to the player (zoomed out, #144)."""
     x, y, vw, vh = view
@@ -239,54 +229,8 @@ def menu_start_target(w, h):
     return (int(w * 0.5), int(h * 0.38), _s(config.CONFIRM_RADIUS))
 
 
-def color_swatches(w, h):
-    y = int(h * 0.52)
-    r = _s(34)
-    n = len(COLORS)
-    return [(int(w * (0.5 + (i - (n - 1) / 2) * 0.10)), y, r) for i in range(n)]
-
-
-def settings_button(w, h):
-    return (_s(20), h - _s(70), _s(260), _s(48))
-
-
-def background_button(w, h):
-    """Bottom-left button stacked above 'Stiftfarbe'; cycles the background mode."""
-    return (_s(20), h - _s(70) - _s(58), _s(260), _s(48))
-
-
-def suit_button(w, h):
-    """Bottom-left button stacked above 'Hintergrund'; switches the suit on/off (#131)."""
-    return (_s(20), h - _s(70) - 2 * _s(58), _s(260), _s(48))
-
-
-def handle_suit_click(click, suit_on, w, h):
-    """Mouse click on the suit button toggles the suit; else returns it unchanged."""
-    if _in_rect(click, suit_button(w, h)):
-        return not suit_on
-    return suit_on
-
-
-def pen_allowed(pen, bg_mode):
-    """A green pen cannot be told apart from a green screen (#41, CR-04)."""
-    return not (bg_mode == background.MODE_GREENSCREEN and pen is GRUEN)
-
-
-def pen_for_mode(pen, bg_mode):
-    """The pen colour to use in ``bg_mode``: ``pen`` if allowed, else the default."""
-    return pen if pen_allowed(pen, bg_mode) else DEFAULT_PEN
-
-
-PEN_HINT = "Gruener Stift geht nicht mit Greenscreen"
 DEBUG_WINDOW = "debug: Kamera + Stift (Taste d)"
 NOT_SAVED_HINT = "Gesicht konnte nicht gespeichert werden"
-
-
-def handle_background_click(click, mode, w, h):
-    """Mouse click on the background button cycles the mode; else returns it unchanged."""
-    if _in_rect(click, background_button(w, h)):
-        return background.next_mode(mode)
-    return mode
 
 
 def initial_state(identifier):
@@ -329,63 +273,27 @@ def face_circle(w, h):
 
 
 def guest_target(w, h):
-    """'Als Gast spielen' circle on the face-scan screen (bottom left, the camera
-    button sits bottom right)."""
+    """'Als Gast spielen' circle on the face-scan screen (bottom left)."""
     return (int(w * 0.12), int(h * 0.80), _s(45))
 
 
-def camera_button(w, h):
-    """Bottom-right counterpart of the pen-colour button."""
-    return (w - _s(20) - _s(200), h - _s(70), _s(200), _s(48))
+def next_camera(available, current):
+    """Key k (#153): the next of the cameras found at startup, or None without a second."""
+    if len(available) < 2:
+        return None
+    if current not in available:
+        return available[0]
+    return available[(available.index(current) + 1) % len(available)]
 
 
-def zoom_button(w, h):
-    """Zoom tile directly above the camera button (#144): left half -, right half +."""
-    x, y, bw, bh = camera_button(w, h)
-    return (x, y - _s(58), bw, bh)
-
-
-def handle_zoom_click(click, zoom, w, h):
-    """A click on the zoom tile: left half zooms out, right half in; else unchanged."""
-    x, y, bw, bh = zoom_button(w, h)
-    if not _in_rect(click, (x, y, bw, bh)):
-        return zoom
-    return next_zoom(zoom, -1 if click[0] < x + bw / 2 else +1)
-
-
-def show_camera_button(available):
-    return len(available) > 1
+def fixed_pen():
+    """The pen colour named in ``config.PEN_COLOR`` (#153); pink if the name is unknown."""
+    return next((c for c in COLORS if c.name == config.PEN_COLOR), COLORS[0])
 
 
 def reference_still_valid(reference_camera, camera_index):
     """The empty-background reference only fits the camera it was taken with."""
     return reference_camera == camera_index
-
-
-def handle_camera_click(click, camera_open, available, cap, w, h):
-    """Mouse click for the camera selection (menu and face scan). Returns camera_open.
-
-    A click on the button opens the panel; in the open panel a click on a tile
-    switches the camera (and remembers it), any click closes the panel.
-    """
-    if camera_open:
-        for index, tile in zip(available, camera_tiles(w, h, len(available))):
-            if _in_rect(click, tile) and index != cap.index:
-                if cap.switch(index):
-                    cameras.save_camera_index(config.SETTINGS_FILE, index)
-                break
-        return False
-    return show_camera_button(available) and _in_rect(click, camera_button(w, h))
-
-
-def camera_tiles(w, h, n):
-    """n preview tiles (x, y, w, h) in a centred row; shrink to fit narrow screens."""
-    gap = _s(16)
-    tw = min(_s(cameras.PREVIEW_SIZE[0]), (w - gap * (n + 1)) // n)
-    th = tw * cameras.PREVIEW_SIZE[1] // cameras.PREVIEW_SIZE[0]
-    x0 = (w - (n * tw + (n - 1) * gap)) // 2
-    y = int(h * 0.45)
-    return [(x0 + i * (tw + gap), y, tw, th) for i in range(n)]
 
 
 def _hit(point, target):
@@ -429,17 +337,6 @@ def _draw_pen_marker(frame, point):
     return point is not None
 
 
-def _draw_settings_button(frame, rect, pen_color, is_open):
-    x, y, bw, bh = rect
-    bg = (90, 90, 90) if is_open else (55, 55, 55)
-    cv2.rectangle(frame, (x, y), (x + bw, y + bh), bg, -1, cv2.LINE_AA)
-    cv2.rectangle(frame, (x, y), (x + bw, y + bh), (200, 200, 200), 1, cv2.LINE_AA)
-    cv2.circle(frame, (x + _s(20), y + bh // 2), _s(11), pen_color.display, -1,
-               cv2.LINE_AA)
-    draw_text(frame, f"Stiftfarbe: {pen_color.name}",
-              (x + _s(40), y + bh // 2 + _s(7)), scale=0.6)
-
-
 def debug_label(raw, point, bridged):
     """Status line of the debug window: what the tracker found in this frame."""
     if raw is not None:
@@ -471,9 +368,8 @@ def draw_debug_view(clean, mask, raw, point, bridged):
     draw_text(view, debug_label(raw, point, bridged), (_s(10), _s(30)), scale=0.6)
     return view
 
-def draw_menu(frame, start_t, quit_t, sbtn, swatches, pen_color, settings_open,
-              active, progress, point, player_t=None, player=None, blocked=(),
-              challenge_t=None):
+def draw_menu(frame, start_t, quit_t, pen_color, active, progress, point, player_t=None,
+              player=None, challenge_t=None):
     _dim(frame)
     h, w = frame.shape[:2]
     draw_text(frame, "FRUIT NINJA CV", (w // 2, int(h * 0.16)), scale=1.4,
@@ -492,83 +388,9 @@ def draw_menu(frame, start_t, quit_t, sbtn, swatches, pen_color, settings_open,
             px, py, pr = player_t
             draw_text(frame, face_id.display_name(player), (px, py - pr - _s(22)),
                       scale=0.7, color=(0, 215, 255), center=True)
-    _draw_settings_button(frame, sbtn, pen_color, settings_open)
-    if settings_open:
-        _dim(frame, 0.45)
-        draw_text(frame, "Stiftfarbe waehlen (Maus-Klick)", (w // 2, int(h * 0.36)),
-                  scale=0.9, center=True)
-        for i, (cx, cy, r) in enumerate(swatches):
-            cv2.circle(frame, (cx, cy), r, COLORS[i].display, -1, cv2.LINE_AA)
-            if COLORS[i] is pen_color:
-                cv2.circle(frame, (cx, cy), r + _s(6), (255, 255, 255),
-                           max(1, _s(2)), cv2.LINE_AA)
-            draw_text(frame, COLORS[i].name, (cx, cy + r + _s(28)), scale=0.7,
-                      color=COLORS[i].display, center=True)
-            if COLORS[i] in blocked:             # e.g. green while greenscreen is on
-                d = int(r * 0.8)
-                cv2.line(frame, (cx - d, cy - d), (cx + d, cy + d), (60, 60, 60), max(2, _s(5)))
-                cv2.line(frame, (cx - d, cy + d), (cx + d, cy - d), (60, 60, 60), max(2, _s(5)))
-    if not _draw_pen_marker(frame, point) and not settings_open:
+    if not _draw_pen_marker(frame, point):
         draw_text(frame, "Stift nicht erkannt", (w // 2, int(h * 0.74)),
                   scale=0.6, color=(80, 80, 255), center=True)
-
-
-def _draw_camera_button(frame, rect, index, is_open):
-    x, y, bw, bh = rect
-    bg = (90, 90, 90) if is_open else (55, 55, 55)
-    cv2.rectangle(frame, (x, y), (x + bw, y + bh), bg, -1, cv2.LINE_AA)
-    cv2.rectangle(frame, (x, y), (x + bw, y + bh), (200, 200, 200), 1, cv2.LINE_AA)
-    draw_text(frame, f"Kamera: {index}", (x + _s(16), y + bh // 2 + _s(7)), scale=0.6)
-
-
-def _draw_background_button(frame, rect, mode):
-    x, y, bw, bh = rect
-    cv2.rectangle(frame, (x, y), (x + bw, y + bh), (55, 55, 55), -1, cv2.LINE_AA)
-    cv2.rectangle(frame, (x, y), (x + bw, y + bh), (200, 200, 200), 1, cv2.LINE_AA)
-    draw_text(frame, f"Hintergrund: {background.MODE_LABELS.get(mode, mode)}",
-              (x + _s(16), y + bh // 2 + _s(7)), scale=0.6)
-
-
-def _draw_suit_button(frame, rect, suit_on):
-    x, y, bw, bh = rect
-    cv2.rectangle(frame, (x, y), (x + bw, y + bh), (55, 55, 55), -1, cv2.LINE_AA)
-    cv2.rectangle(frame, (x, y), (x + bw, y + bh), (200, 200, 200), 1, cv2.LINE_AA)
-    draw_text(frame, "Anzug: An" if suit_on else "Anzug: nur Helm",
-              (x + _s(16), y + bh // 2 + _s(7)), scale=0.6)
-
-
-def _draw_zoom_button(frame, rect, zoom, auto=False):
-    x, y, bw, bh = rect
-    cv2.rectangle(frame, (x, y), (x + bw, y + bh), (55, 55, 55), -1, cv2.LINE_AA)
-    cv2.rectangle(frame, (x, y), (x + bw, y + bh), (200, 200, 200), 1, cv2.LINE_AA)
-    if auto:                                     # greenscreen edges set the zoom (#144)
-        draw_text(frame, "Zoom: Greenscreen", (x + bw // 2, y + bh // 2 + _s(7)), scale=0.55,
-                  center=True)
-        return
-    cv2.line(frame, (x + bw // 2, y + _s(8)), (x + bw // 2, y + bh - _s(8)), (120, 120, 120), 1)
-    cy = y + bh // 2 + _s(7)
-    draw_text(frame, "-", (x + _s(16), cy), scale=0.8)
-    draw_text(frame, "+", (x + bw - _s(30), cy), scale=0.8)
-    draw_text(frame, f"Zoom {round(zoom * 100)}%", (x + bw // 2, cy), scale=0.55, center=True)
-
-
-def draw_camera_panel(frame, tiles, indices, current, previews):
-    """Selection panel: one preview tile per camera, the current one framed."""
-    _dim(frame, 0.45)
-    h, w = frame.shape[:2]
-    draw_text(frame, "Kamera waehlen (Maus-Klick)", (w // 2, int(h * 0.36)),
-              scale=0.9, center=True)
-    for (x, y, tw, th), index in zip(tiles, indices):
-        preview = previews.get(index)
-        if preview is not None:
-            frame[y:y + th, x:x + tw] = cv2.resize(preview, (tw, th))
-        else:
-            cv2.rectangle(frame, (x, y), (x + tw, y + th), (60, 60, 60), -1)
-        color = (255, 255, 255) if index == current else (150, 150, 150)
-        cv2.rectangle(frame, (x, y), (x + tw, y + th), color,
-                      max(2, _s(4)) if index == current else 1, cv2.LINE_AA)
-        draw_text(frame, f"Kamera {index}", (x + tw // 2, y + th + _s(26)), scale=0.65,
-                  color=color, center=True)
 
 
 SWIPE_HINT = "Fruechte mit einem schnellen Wisch zerschneiden"
@@ -793,9 +615,9 @@ class GameLoop:
         self.dwell = DwellTracker(config.DWELL_SECONDS)
         self.game = None
         self.difficulty = None
-        self.pen_color = COLORS[0]       # Pink by default -- only this colour is tracked
+        self.pen_color = fixed_pen()     # no colour choice in the menu (#153)
         self.tracker.set_color(self.pen_color)
-        self.hint_text, self.hint_until = None, 0.0   # short on-screen notice (e.g. pen/mode)
+        self.hint_text, self.hint_until = None, 0.0   # short on-screen notice
         self.scores, self.rank = [], None
         self.score_saved = True
         self.player = face_id.GUEST
@@ -807,9 +629,7 @@ class GameLoop:
         self.key_dwell = DwellTracker(config.KEYBOARD_DWELL_SECONDS)
         self.typed_key = None            # key from the physical keyboard (name entry)
         self.show_mask = False
-        self.settings_open = False
-        self.camera_open = False
-        self.previews = dict(previews or {})   # thumbnails of the cameras found at startup
+        self.cameras = sorted(previews or {}) or [cap.index]   # found at startup; key k (#153)
         self.frame_failures = 0
         self.next_reopen, self.no_camera_since = 0.0, None   # while no camera is left (#69)
         self.name_message, self.name_message_until = None, 0.0   # why a name was refused (#70)
@@ -834,21 +654,17 @@ class GameLoop:
         self.reference = None
         self.reference_camera = None     # camera the reference was taken with
         self.bg_capture_at = None
-        self.bg_mode = cameras.load_background_mode(config.SETTINGS_FILE) or config.BG_MODE
-        if self.bg_mode not in background.MODES:
-            self.bg_mode = config.BG_MODE
+        self.bg_mode = config.BG_MODE    # fixed, no menu choice (#153)
         logger.info("Background mode: %s", self.bg_mode)
-        saved_suit = cameras.load_suit_on(config.SETTINGS_FILE)
-        self.suit_on = True if saved_suit is None else saved_suit   # False: helmet only (#131)
+        self.suit_on = not config.SUIT_HELMET_ONLY   # False: helmet only (#131, fixed #153)
         self.outfit_id = outfits.normalize(cameras.load_outfit(config.SETTINGS_FILE))
         self.outfit_open = False
         self.outfit_renderer = outfits.OutfitRenderer()
         logger.info("Suit: %s", "on" if self.suit_on else "helmet only")
-        saved_zoom = cameras.load_zoom(config.SETTINGS_FILE)
-        self.zoom = config.ZOOM_DEFAULT if saved_zoom is None else saved_zoom   # #144
+        self.auto_zoom = config.ZOOM_GREEN_AUTO   # greenscreen edges set the zoom; key z (#153)
         self.green_span = None           # (camera, span): greenscreen edges set the zoom (#144)
         self.green_measured_at = None
-        logger.info("Zoom: %.2f", self.zoom)
+        logger.info("Greenscreen zoom: %s", "on" if self.auto_zoom else "off")
         # YOLO loads on first use. In async mode the worker owns both loading and
         # inference; until a fresh result is ready the camera view stays usable.
         self.yolo = ((AsyncSegmenter(worker) if worker else yolo_seg.LazySegmenter())
@@ -911,7 +727,7 @@ class GameLoop:
             if span is not None:                 # greenscreen: its edges are the picture edges
                 image, f.view = fit_to_span(image, span, config.WIDTH, config.HEIGHT)
             else:
-                image, f.view = zoom_view(image, self.zoom, config.WIDTH, config.HEIGHT)
+                image, f.view = zoom_view(image, 1.0, config.WIDTH, config.HEIGHT)
             if config.MIRROR:
                 image = cv2.flip(image, 1)       # the view is centred: mirroring keeps it
             f.frame = image
@@ -927,7 +743,7 @@ class GameLoop:
         Measured every ``ZOOM_GREEN_INTERVAL`` s; a new span is taken only when an
         edge moved by ``ZOOM_GREEN_TOLERANCE`` of the width, so the picture stays still.
         """
-        if self.bg_mode != background.MODE_GREENSCREEN:
+        if self.bg_mode != background.MODE_GREENSCREEN or not self.auto_zoom:
             return None
         key = (self.cap.index, image.shape[:2])
         if self.green_span is not None and self.green_span[0] != key:
@@ -1144,15 +960,10 @@ class GameLoop:
     def _menu_screen(self, f):
         w, h = config.WIDTH, config.HEIGHT
         start_t, quit_t = menu_start_target(w, h), quit_target(w, h)
-        sbtn, swatches = settings_button(w, h), color_swatches(w, h)
-        cbtn = camera_button(w, h)
-        self.previews[self.cap.index] = cv2.resize(f.clean, cameras.PREVIEW_SIZE)
-        available = sorted(self.previews)
-        cam_tiles = camera_tiles(w, h, len(available))
         if self.outfit_open:
             self._outfit_screen(f)
             return
-        self._menu_clicks(available, sbtn, swatches)
+        self._menu_clicks()
         if self.outfit_open:
             self._outfit_screen(f)
             return
@@ -1162,30 +973,13 @@ class GameLoop:
         targets = menu_targets(w, h, self.identifier is not None)
         ox,oy,ow,oh = outfits.button(w,h)
         targets.append((ox+ow//2,oy+oh//2,min(ow,oh)//2))
-        if self.settings_open or self.camera_open:
-            active, progress, confirmed = None, 0.0, None
-        else:
-            active, progress, confirmed = self.dwell.update(f.point, targets)
-        draw_menu(f.frame, start_t, quit_t, sbtn, swatches, self.pen_color,
-                  self.settings_open, active, progress, f.point, player_t,
-                  self.player if self.identifier else None,
-                  blocked=[c for c in COLORS if not pen_allowed(c, self.bg_mode)],
-                  challenge_t=challenge_t)
+        active, progress, confirmed = self.dwell.update(f.point, targets)
+        draw_menu(f.frame, start_t, quit_t, self.pen_color, active, progress, f.point,
+                  player_t, self.player if self.identifier else None, challenge_t=challenge_t)
         if self.hint_text and time.time() < self.hint_until:
             draw_text(f.frame, self.hint_text, (config.WIDTH // 2, int(config.HEIGHT * 0.68)),
                       scale=0.6, color=(80, 80, 255), center=True)
-        if not self.settings_open and not self.camera_open:
-            _draw_background_button(f.frame, background_button(w, h), self.bg_mode)
-            if config.SUIT_ENABLED and self.outfit_id == 'astronaut':
-                _draw_suit_button(f.frame, suit_button(w, h), self.suit_on)
-            _draw_zoom_button(f.frame, zoom_button(w, h), self.zoom,
-                              auto=self.green_span is not None
-                              and self.bg_mode == background.MODE_GREENSCREEN)
-            outfits.draw_button(f.frame,self.outfit_id)
-        if show_camera_button(available):
-            _draw_camera_button(f.frame, cbtn, self.cap.index, self.camera_open)
-        if self.camera_open:
-            draw_camera_panel(f.frame, cam_tiles, available, self.cap.index, self.previews)
+        outfits.draw_button(f.frame,self.outfit_id)
         if confirmed == len(targets)-1:
             self.outfit_open = True
             self.dwell.reset(require_exit=True)
@@ -1216,94 +1010,25 @@ class GameLoop:
         cameras.save_outfit(config.SETTINGS_FILE,self.outfit_id)
         logger.info('Outfit selected: %s',self.outfit_id)
 
-    def _menu_clicks(self, available, sbtn, swatches):
-        """A mouse click in the menu: camera selection, background mode or pen colour."""
+    def _menu_clicks(self):
+        """A mouse click in the menu: only the outfit tile is clickable (#152, #153)."""
         w, h = config.WIDTH, config.HEIGHT
-        if self.click is not None and not self.camera_open and not self.settings_open:
-            if _in_rect(self.click,outfits.button(w,h)):
-                self.outfit_open=True
-                self.dwell.reset(require_exit=True)
-                self.click=None
-        if self.click is not None:
-            was_open = self.camera_open
-            self.camera_open = handle_camera_click(self.click, self.camera_open, available,
-                                                   self.cap, w, h)
-            if was_open or self.camera_open:  # click belonged to the camera selection
-                self.settings_open = False
-                self.dwell.reset()
-                self.click = None
-        if self.click is not None:
-            new_mode = handle_background_click(self.click, self.bg_mode, w, h)
-            if new_mode != self.bg_mode:          # click cycled the background mode
-                self._set_background_mode(new_mode)
-                self.settings_open = False
-                self.dwell.reset()
-                self.click = None
-        auto_zoom = self.green_span is not None and self.bg_mode == background.MODE_GREENSCREEN
-        if self.click is not None and not self.settings_open and not auto_zoom:
-            zoom = handle_zoom_click(self.click, self.zoom, w, h)
-            if zoom != self.zoom:                 # click changed the zoom
-                self._set_zoom(zoom)
-                self.dwell.reset()
-                self.click = None
-        if (self.click is not None and config.SUIT_ENABLED and not self.settings_open
-                and self.outfit_id == 'astronaut'):
-            suit_on = handle_suit_click(self.click, self.suit_on, w, h)
-            if suit_on != self.suit_on:           # click toggled the suit
-                self._set_suit(suit_on)
-                self.dwell.reset()
-                self.click = None
-        if self.click is not None:
-            if _in_rect(self.click, sbtn):
-                self.settings_open = not self.settings_open
-                self.dwell.reset()
-            elif self.settings_open:
-                self._pick_swatch(swatches)
-                self.settings_open = False        # any click in the panel closes it
-            self.click = None
+        if self.click is not None and _in_rect(self.click, outfits.button(w, h)):
+            self.outfit_open = True
+            self.dwell.reset(require_exit=True)
+        self.click = None
 
-    def _set_background_mode(self, new_mode):
-        self.bg_mode = new_mode
-        self.mode_session += 1
-        if self.bg_mode == background.MODE_YOLO and self.yolo is not None:
-            self.yolo.retry()                     # chosen again: a failed load may retry
-        if not pen_allowed(self.pen_color, self.bg_mode):
-            self.pen_color = pen_for_mode(self.pen_color, self.bg_mode)
-            self.tracker.set_color(self.pen_color)
-            logger.info("Pen colour switched to %s (not usable with %s)",
-                        self.pen_color.name, self.bg_mode)
-            self.hint_text, self.hint_until = PEN_HINT, time.time() + 3.0
-        cameras.save_background_mode(config.SETTINGS_FILE, self.bg_mode)
-        logger.info("Background mode set to %s (mouse)", self.bg_mode)
-
-    def _set_zoom(self, zoom):
-        """New picture geometry: the reference and pose/YOLO caches no longer fit (#144)."""
-        self.zoom = zoom
-        self.mode_session += 1
-        if self.reference is not None:
-            self.reference = None
-            logger.info("Zoom changed -- space background off until 'b' is pressed again")
-        cameras.save_zoom(config.SETTINGS_FILE, self.zoom)
-        logger.info("Zoom set to %.2f (mouse)", self.zoom)
-
-    def _set_suit(self, suit_on):
-        self.suit_on = suit_on
-        if self.suit_renderer is not None:
-            self.suit_renderer.reset()            # no fit or gloves from the other style
-        cameras.save_suit_on(config.SETTINGS_FILE, self.suit_on)
-        logger.info("Suit set to %s (mouse)", "on" if self.suit_on else "helmet only")
-
-    def _pick_swatch(self, swatches):
-        for i, sw_t in enumerate(swatches):
-            if _hit(self.click, sw_t):
-                if not pen_allowed(COLORS[i], self.bg_mode):
-                    logger.info("Pen colour %s refused in %s mode", COLORS[i].name, self.bg_mode)
-                    self.hint_text, self.hint_until = PEN_HINT, time.time() + 3.0
-                    break
-                self.pen_color = COLORS[i]
-                self.tracker.set_color(self.pen_color)
-                logger.info("Pen colour set to %s (mouse)", self.pen_color.name)
-                break
+    def _switch_camera(self):
+        """Key k (#153): the next camera found at startup, remembered for the next start."""
+        index = next_camera(self.cameras, self.cap.index)
+        if index is None:
+            return
+        if self.cap.switch(index):
+            cameras.save_camera_index(config.SETTINGS_FILE, index)
+            self.scanner.reset()                  # a running face scan starts again
+            logger.info("Camera switched to %d (key k)", index)
+        else:
+            logger.warning("Camera %d could not be opened (key k)", index)
 
     def _menu_confirmed(self, f, confirmed):
         if confirmed == MENU_START:
@@ -1330,31 +1055,16 @@ class GameLoop:
         w, h = config.WIDTH, config.HEIGHT
         circle = face_circle(w, h)
         guest_t = guest_target(w, h)
-        # camera selection here too: with the wrong camera nobody could be scanned
-        self.previews[self.cap.index] = cv2.resize(f.clean, cameras.PREVIEW_SIZE)
-        available = sorted(self.previews)
-        if self.click is not None:
-            self.camera_open = handle_camera_click(self.click, self.camera_open, available,
-                                                   self.cap, w, h)
-            self.click = None
-            self.scanner.reset()                  # restart the scan with the (new) camera
+        self.click = None                         # nothing to click here (#153)
         name, score, box, crop = f.scan_result    # detected once at the top of the frame
-        inside = face_id.face_in_circle(box, circle) and not self.camera_open
+        inside = face_id.face_in_circle(box, circle)
         g_active, g_progress, g_confirmed = self.dwell.update(f.point, [guest_t])
-        if self.camera_open:
-            g_confirmed = None
         if self.greet_until is None:
             self._face_scan_result(inside, name, crop, g_confirmed)
         if self.state == STATE_FACE_SCAN:
             draw_face_scan(f.frame, circle, box, inside, self.scanner.progress,
                            self.player if self.greet_until is not None else None, guest_t,
                            g_active == 0, g_progress, f.point)
-            if show_camera_button(available):
-                _draw_camera_button(f.frame, camera_button(w, h), self.cap.index,
-                                    self.camera_open)
-            if self.camera_open:
-                draw_camera_panel(f.frame, camera_tiles(w, h, len(available)), available,
-                                  self.cap.index, self.previews)
             if self.greet_until is not None and time.time() >= self.greet_until:
                 self.dwell.reset(require_exit=True)
                 self.state = STATE_MENU
@@ -1565,6 +1275,13 @@ class GameLoop:
             logger.info("Debug view %s", "on" if self.show_mask else "off")
             if not self.show_mask:
                 cv2.destroyWindow(DEBUG_WINDOW)
+        elif key == ord("k"):
+            self._switch_camera()
+        elif key == ord("z"):
+            self.auto_zoom = not self.auto_zoom
+            self.green_span = None                # off: full picture; on: measure again
+            self.mode_session += 1                # new geometry: pose/YOLO caches do not fit
+            logger.info("Greenscreen zoom %s (key z)", "on" if self.auto_zoom else "off")
         elif key == ord("b") and self.space_img is not None:
             self.bg_capture_at = time.monotonic() + config.BG_COUNTDOWN_SECONDS
             logger.info("Background (re)capture armed -- %.1fs countdown",

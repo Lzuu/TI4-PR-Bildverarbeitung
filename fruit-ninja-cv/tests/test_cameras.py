@@ -9,7 +9,6 @@ import cv2
 import numpy as np
 
 import cameras
-import config
 import main as m
 
 
@@ -160,90 +159,10 @@ def test_saving_keeps_other_settings(tmp_path):
     assert json.loads(path.read_text()) == {"anderes": True, "camera_index": 1}
 
 
-def test_background_mode_missing_or_corrupt_gives_none(tmp_path):
-    assert cameras.load_background_mode(str(tmp_path / "fehlt.json")) is None
-
-
-def test_camera_index_and_background_mode_coexist(tmp_path):
-    path = str(tmp_path / "settings.json")
-    cameras.save_camera_index(path, 2)
-    cameras.save_background_mode(path, "off")
-    assert cameras.load_camera_index(path) == 2          # neither clobbers the other
-    assert cameras.load_background_mode(path) == "off"
-
-
-def test_suit_setting_defaults_to_none_and_round_trips(tmp_path):
-    path = str(tmp_path / "settings.json")
-    assert cameras.load_suit_on(path) is None            # no file: caller uses its default
-    cameras.save_background_mode(path, "greenscreen")
-    cameras.save_suit_on(path, False)
-    assert cameras.load_suit_on(path) is False
-    assert cameras.load_background_mode(path) == "greenscreen"
-
-
-# --------------------------------------------------------------------------- #
-# Menu layout
-# --------------------------------------------------------------------------- #
-def _overlap(a, b):
-    ax, ay, aw, ah = a
-    bx, by, bw, bh = b
-    return ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah
-
-
-def test_camera_button_does_not_overlap_pen_colour_button():
-    w, h = config.WIDTH, config.HEIGHT
-    assert not _overlap(m.camera_button(w, h), m.settings_button(w, h))
-
-
-def _two_cameras():
-    cam = cameras.Camera(FakeOpener({0: frame(10), 2: frame(20)}))
-    cam.open_first([0])
-    return cam
-
-
-def test_click_on_camera_button_opens_the_panel():
-    w, h = config.WIDTH, config.HEIGHT
-    bx, by, bw, bh = m.camera_button(w, h)
-    is_open = m.handle_camera_click((bx + 5, by + 5), False, [0, 2], _two_cameras(), w, h)
-    assert is_open
-
-
-def test_click_on_a_tile_switches_and_closes_the_panel(tmp_path, monkeypatch):
-    monkeypatch.setattr(config, "SETTINGS_FILE", str(tmp_path / "settings.json"))
-    w, h = config.WIDTH, config.HEIGHT
-    cam = _two_cameras()
-    x, y, tw, th = m.camera_tiles(w, h, 2)[1]               # tile of camera 2
-    is_open = m.handle_camera_click((x + 5, y + 5), True, [0, 2], cam, w, h)
-    assert not is_open and cam.index == 2
-    assert cameras.load_camera_index(config.SETTINGS_FILE) == 2
-
-
-def test_no_camera_button_with_a_single_camera():
-    w, h = config.WIDTH, config.HEIGHT
-    bx, by, bw, bh = m.camera_button(w, h)
-    assert not m.handle_camera_click((bx + 5, by + 5), False, [0], _two_cameras(), w, h)
-
-
 def test_space_background_reference_is_dropped_after_camera_switch():
     # the empty-background reference belongs to the camera it was taken with
     assert m.reference_still_valid(reference_camera=0, camera_index=0)
     assert not m.reference_still_valid(reference_camera=0, camera_index=2)
-
-
-def test_guest_circle_on_face_scan_does_not_overlap_camera_button():
-    w, h = config.WIDTH, config.HEIGHT
-    cx, cy, r = m.guest_target(w, h)
-    assert not _overlap((cx - r, cy - r, 2 * r, 2 * r), m.camera_button(w, h))
-
-
-def test_camera_tiles_fit_on_screen_without_overlap():
-    w, h = config.WIDTH, config.HEIGHT
-    for n in range(2, 6):
-        tiles = m.camera_tiles(w, h, n)
-        assert len(tiles) == n
-        for i, (x, y, tw, th) in enumerate(tiles):
-            assert x >= 0 and y >= 0 and x + tw <= w and y + th <= h
-            assert all(not _overlap(tiles[i], t) for t in tiles[i + 1:])
 
 
 # -- CR-02 (#41): failed camera switches are handled in a controlled way -----
@@ -389,13 +308,3 @@ def test_threaded_camera_stops_reading_before_a_switch_releases_it():
     caps[1].steps.release()
     camera.release()
     assert caps[1].released and not caps[1].read_after_release
-
-
-
-def test_zoom_setting_round_trips_and_rejects_nonsense(tmp_path):
-    path = str(tmp_path / "settings.json")
-    assert cameras.load_zoom(path) is None
-    cameras.save_zoom(path, 0.7)
-    assert cameras.load_zoom(path) == 0.7
-    cameras.save_zoom(path, -3)
-    assert cameras.load_zoom(path) is None

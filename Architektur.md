@@ -1037,6 +1037,25 @@ Kamera ─► main (Loop, States, Input)
   nie auf `f.clean`, damit die Erkennung unberührt bleibt; Tests in
   `tests/test_debug_view.py`.
 
+- **Menü ohne Einstellungskacheln (17.12.2026, #153).** Stiftfarbe, Hintergrund, Anzug,
+  Zoom und Kamera haben keine Kachel mehr. Feste Werte stehen in `config.py`:
+  `PEN_COLOR = "Weiss"` (Kugel), `BG_MODE = "greenscreen"`, `SUIT_HELMET_ONLY = True`,
+  `ZOOM_GREEN_AUTO = True`. Gespeicherte Werte für Hintergrund, Anzug und Zoom in
+  `settings.json` werden nicht mehr gelesen, damit eine alte Datei den festen Aufbau
+  nicht überschreibt; die Kamera wird weiter gespeichert.
+  - *Tasten:* `k` wechselt zur nächsten beim Start gefundenen Kamera (`next_camera`,
+    startet einen laufenden Gesichtsscan neu), `z` schaltet den Greenscreen-Zoom aus
+    (volles Kamerabild) und wieder an (Ränder werden neu gemessen). Beides erhöht
+    `mode_session`, weil sich die Bildgeometrie ändert.
+  - *Bleibt:* die Outfit-Kachel (#152). Die Modi `normal`, `yolo` und `off` bleiben im
+    Code und sind über `config.BG_MODE` erreichbar; nur die Auswahl im Spiel entfällt.
+    `zoom_view` kann weiter verkleinern und vergrößern, das Spiel nutzt nur noch 100 %.
+  - *Entfernt:* Kachel-Layout und -Zeichnen (`settings_button`, `color_swatches`,
+    `background_button`, `suit_button`, `zoom_button`, `camera_button`, Kamera-Panel),
+    `pen_allowed`/`pen_for_mode` (Grün und Greenscreen können nicht mehr gemischt
+    gewählt werden), `next_zoom`, `background.next_mode`/`MODE_LABELS` und die
+    Lade-/Speicherfunktionen für Hintergrund, Anzug und Zoom in `cameras.py`.
+
 ## Qualitätssicherung
 - **Tests:** `fruit-ninja-cv/tests/` (pytest), laufen ohne Kamera/GUI.
 - **Logging:** `logs/fruit-ninja.log` (rotierend), Konsole zeigt nur Warnungen/Fehler.
