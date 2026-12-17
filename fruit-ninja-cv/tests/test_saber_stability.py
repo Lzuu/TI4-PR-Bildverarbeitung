@@ -159,12 +159,14 @@ def test_marker_loss_in_the_real_loop_keeps_only_a_fading_visual(monkeypatch,tmp
         point=track(tracker,frame);points.append(point);return point
     monkeypatch.setattr(l,'draw_saber',recording_draw)
     monkeypatch.setattr(m.MarkerTracker,'track',recording_track)
-    camera=FakeCamera([with_pen(green_frame(),200),green_frame()])
+    camera=FakeCamera([with_pen(green_frame(),200)]+[green_frame()]*5)
     now=[10.];read=camera.read
     def timed_read():now[0]+=.033;return read()
     monkeypatch.setattr(camera,'read',timed_read)
     monkeypatch.setattr(m.time,'monotonic',lambda:now[0])
-    run_loop(monkeypatch,tmp_path,camera,2,
+    run_loop(monkeypatch,tmp_path,camera,6,
              BG_MODE='off',SUIT_ENABLED=False)
-    assert points[0] is not None and points[1] is None
-    assert draws[1][0] is not None and 0<draws[1][1]<1
+    assert points[0] is not None and all(p is None for p in points[1:])
+    assert draws[1][0]==draws[0][0] and draws[1][1] in (None,1.0)   # short dropout: bridged (#146)
+    lost=draws[4]                                  # after PEN_BRIDGE_MAX_GAP: really lost
+    assert lost[0] is not None and 0<lost[1]<1

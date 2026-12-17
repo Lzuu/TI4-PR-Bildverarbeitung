@@ -44,6 +44,7 @@ from blade import Blade
 from challenge import ChallengeGame
 from game import Game
 from motion import StrokeTracker
+from pen_filter import PenFilter
 from utils import draw_text
 from logging_config import setup_logging
 from difficulty import LEVELS
@@ -712,7 +713,8 @@ class Frame:
         self.now = now                # time.monotonic() right after the frame was read
         self.frame = None
         self.clean = None
-        self.point = None             # pen tip, or None when it is not seen
+        self.point = None             # pen tip (smoothed, held over short dropouts), or None
+        self.raw_point = None         # the tracker's own measurement in this frame
         self.pen_mask = None
         self.face_box = None
         self.face_checked = False     # a face detection already ran this frame (even if empty)
@@ -750,6 +752,7 @@ class GameLoop:
         self.sounds = sounds
         self.identifier = identifier
         self.tracker = MarkerTracker(point_mode=config.PEN_POINT)   # tip = lightsaber tip, cuts
+        self.pen_filter = PenFilter(config.WIDTH)   # smooths the point, bridges dropouts (#146)
         self.blade = Blade()
         self.motion = StrokeTracker(config.WIDTH)    # timestamped pen track for direction cuts
         self.play_mode = MODE_CLASSIC                # chosen in the start menu
@@ -943,7 +946,8 @@ class GameLoop:
         # perception first: one pen measurement per frame, used by suit, game and
         # drawing alike -- no stale mask from the previous frame (#41, CR-06)
         with self.stats.stage("track"):
-            f.point = self.tracker.track(f.clean)
+            f.raw_point = self.tracker.track(f.clean)
+        f.point = self.pen_filter(f.raw_point, f.now)
         f.pen_mask = self.tracker.pen_mask   # only the pen, not other objects of its colour
         # One face detection per frame, shared by suit, saber and the player scan
         # (#42, PERF-05). In FACE_SCAN the scan's own detection (with recognition)

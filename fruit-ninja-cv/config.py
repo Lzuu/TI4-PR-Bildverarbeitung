@@ -195,6 +195,11 @@ CHALLENGE_REPORT_COOLDOWN = 0.5  # A rejected cut is reported at most this often
 CUT_WINDOW = 0.12                # Seconds of pen movement that decide direction and speed
 CUT_MAX_GAP = 0.3                # More time than this between two samples starts a new track
 CUT_MAX_SPEED = 15.0             # Faster than this (field widths/s) is no pen movement: new track
+PEN_FILTER_MIN_CUTOFF = 1.5      # One Euro filter on the pen point (#146, pen_filter.py): Hz at rest ...
+PEN_FILTER_BETA = 15.0           # ... plus this per field width/s (a 2 fw/s swipe: ~30 Hz, little lag)
+PEN_FILTER_D_CUTOFF = 1.0        # Hz, low-pass on the measured pen speed
+PEN_BRIDGE_MAX_GAP = 0.1         # A pen missing this long (s) is held at its last point, not lost ...
+PEN_BRIDGE_CAP = 0.25            # ... at a low frame rate up to 2 frames, but never beyond this (s)
 CUT_MIN_SPEED = 1.0              # Minimum cut speed in field widths per second
 SLICE_MIN_SPEED = 0.8            # Same unit: plain fruits and bombs are only cut by a swipe this fast
                                  # (Teilaufgabe 4; challenge log: slow touch 0.65, slowest real cut 1.35)

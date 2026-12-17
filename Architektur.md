@@ -979,6 +979,29 @@ Kamera ─► main (Loop, States, Input)
     ist außerhalb des Bildrechtecks immer 0 (`clip_to_view`). Über 100 % wird die Mitte
     vergrößert. Ein Zoomwechsel verwirft das Referenzbild des Modus „Normal“.
 
+- **Stiftpunkt glätten und kurze Aussetzer überbrücken (17.12.2026, #146, Teilaufgabe 3).**
+  `pen_filter.PenFilter` sitzt zwischen `MarkerTracker.track` und allem, was den Stift
+  nutzt (Menüs, Klinge, `StrokeTracker`, Lichtschwert). `f.raw_point` ist die Messung,
+  `f.point` der gefilterte Punkt.
+  - *Glätten:* One-Euro-Filter aus `smoothing.py`, Tempo in Spielfeldbreiten/s.
+    `PEN_FILTER_MIN_CUTOFF` 1,5 Hz in Ruhe, `PEN_FILTER_BETA` 15: Bei einem Wisch mit
+    2 Spielfeldbreiten/s liegt die Grenzfrequenz bei rund 30 Hz. Gemessen (30 fps, 960 px):
+    ±4 px Zittern in Ruhe werden zu ±1 px, ein schneller Wisch läuft 11 px hinterher.
+  - *Überbrücken:* Fehlt der Stift höchstens `PEN_BRIDGE_MAX_GAP` (0,1 s; bei niedriger
+    Bildrate bis zu 2 Bildabstände, höchstens `PEN_BRIDGE_CAP` 0,25 s), bleibt der letzte
+    Punkt stehen. Typischer Fall ist Bewegungsunschärfe mitten im Wisch: Vorher riss die
+    Spur dort ab und der Wisch zerfiel in zwei.
+  - *Halten statt Vorhersagen:* Eine Extrapolation würde nach einem echten Stopp ein Stück
+    Bahn erfinden, die Früchte schneiden kann. Ein gehaltener Punkt bewegt sich nicht,
+    also schneidet er nichts. Erst die nächste Messung setzt die Spur fort, gerade von
+    der alten zur neuen Position.
+  - *Verhältnis zu CR-01 (#41):* CR-01 gilt weiter für alles, was länger fehlt: Spur
+    endet, der Filter beginnt neu am Rohpunkt. Ein Sprung über `CUT_MAX_SPEED` setzt den
+    Filter ebenfalls zurück, statt über ihn hinweg zu glätten. Neu ist nur, dass eine
+    Lücke bis 0,1 s nicht mehr als Verlust zählt.
+  - Tests: `tests/test_pen_filter.py`, in der Schleife `test_main_loop.py`
+    (`test_a_short_pen_dropout_keeps_the_last_point_in_the_loop`).
+
 ## Qualitätssicherung
 - **Tests:** `fruit-ninja-cv/tests/` (pytest), laufen ohne Kamera/GUI.
 - **Logging:** `logs/fruit-ninja.log` (rotierend), Konsole zeigt nur Warnungen/Fehler.
@@ -1160,7 +1183,7 @@ Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.
 | 2 Zuverlässig bei wechselndem Licht und unruhigem Hintergrund | teilweise | feste Farbbereiche, nur mit synthetischen Bildern getestet; stiftfarbene Gegenstände stören (#71) |
 | 3 Position über mehrere Bilder verfolgen | erfüllt | `blade.py` (Spur der letzten Punkte) |
 | 3 Bewegungsbahn, Richtung, Geschwindigkeit | erfüllt | `motion.StrokeTracker`: Bahn, Richtung und Tempo, im klassischen Spiel und in der Challenge (#135) |
-| 3 Messrauschen glätten, Aussetzer überbrücken | fehlt | Die Stiftposition wird ungeglättet übernommen; bei einem Aussetzer endet die Spur sofort (bewusst seit CR-01, damit kein Schnitt aus alter Position entsteht) |
+| 3 Messrauschen glätten, Aussetzer überbrücken | erfüllt | `pen_filter.PenFilter`: One-Euro-Filter auf dem Stiftpunkt, Lücken bis 0,1 s werden mit dem letzten Punkt überbrückt (#146) |
 | 4 Schnelle Wischbewegung als Schnitt erkennen | erfüllt | nur ein Wisch ab `SLICE_MIN_SPEED` schneidet (#135) |
 | 4 Langsame oder ruhende Bewegung nicht werten | erfüllt | `Game._is_swipe`, `tests/test_swipe.py` (#135) |
 | 5 Fruit-Ninja-Variante | erfüllt | `game.py`, `fruit.py` |
@@ -1176,8 +1199,9 @@ Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.
 | Architekturentscheidungen in `Architektur.md` | erfüllt | diese Datei |
 | Logfiles zum Debuggen | erfüllt | `logging_config.py`, `logs/fruit-ninja.log` |
 
-Offen ist damit vor allem **Glättung/Überbrückung im
-Tracking (3)**; dafür gibt es noch keine Issues. Die frühere Teilaufgabe 6
+Glättung und Überbrückung im Tracking (3) sind seit #146 umgesetzt. Teilweise offen
+sind noch das Debug-Fenster, die gemessene Verzögerung und die Robustheit bei
+wechselndem Licht. Die frühere Teilaufgabe 6
 (Netzwerk, gegen einen zweiten Spieler) wurde gestrichen (#128). Außerhalb der
 Aufgabenstellung: Ton läuft unter Windows (`winsound`) und macOS (`afplay`).
 
