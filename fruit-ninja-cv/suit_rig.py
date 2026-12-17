@@ -338,7 +338,7 @@ class SuitRenderer:
         self._face_calibration = None
         self._clear_fit()
 
-    def _head(self, face, pose, now):
+    def _head(self, face, pose, now, hold_seconds=0.12):
         measured = face if face is not None else face_from_pose(pose)
         eye_points = (
             pose.points[[2, 5], :2]
@@ -374,7 +374,7 @@ class SuitRenderer:
                 roll = float(self._roll_filter(np.array([[_roll(pose)]]), now, 45.0)[0, 0])
                 self.head = ((cx - w / 2, cy - h / 2, w, h), roll)
                 self._head_time = now
-        elif self._head_time is not None and now - self._head_time > 0.12:
+        elif self._head_time is not None and now - self._head_time > hold_seconds:
             self.head = None
         return self.head
 

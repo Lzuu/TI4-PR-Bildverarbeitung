@@ -33,6 +33,7 @@ import config
 import background
 import suit
 import lightsaber
+import outfits
 import yolo_seg
 from contextlib import nullcontext
 from inference_worker import LatestWorker
@@ -720,6 +721,7 @@ class Frame:
         self.saber_hands = {}         # gloves the suit draws in THIS frame, never older (#46)
         self.view = (0, 0, config.WIDTH, config.HEIGHT)   # camera picture on the canvas (#144)
         self.pose_hands = False       # saber_hands come from the pose, no glove drawn (#133)
+        self.body_pose = None
         self.quit_requested = False
 
 
@@ -803,6 +805,9 @@ class GameLoop:
         logger.info("Background mode: %s", self.bg_mode)
         saved_suit = cameras.load_suit_on(config.SETTINGS_FILE)
         self.suit_on = True if saved_suit is None else saved_suit   # False: helmet only (#131)
+        self.outfit_id = outfits.normalize(cameras.load_outfit(config.SETTINGS_FILE))
+        self.outfit_open = False
+        self.outfit_renderer = outfits.OutfitRenderer()
         logger.info("Suit: %s", "on" if self.suit_on else "helmet only")
         saved_zoom = cameras.load_zoom(config.SETTINGS_FILE)
         self.zoom = config.ZOOM_DEFAULT if saved_zoom is None else saved_zoom   # #144
@@ -842,8 +847,10 @@ class GameLoop:
                 break
             if f is _RETRY:
                 continue
+            f.outfit_id = self.outfit_id  # one consistent outfit for this whole frame
             self._find_pen_and_face(f)
             self._cut_out_player(f)
+            self._draw_outfit_head(f)
             self._run_screen(f)
             self._draw_status_text(f)
             self._draw_debug_mask()
@@ -974,6 +981,8 @@ class GameLoop:
                         feather=1.5 if config.SUIT_ENABLED else 0.)
                 if config.SUIT_ENABLED:
                     self._dress_player(f, mask)
+        if self.outfit_id != 'astronaut' and f.pen_mask is not None:
+            cv2.copyTo(f.clean,f.pen_mask,f.frame)
 
     def _player_mask(self, f):
         t_stage = time.perf_counter()
@@ -1004,6 +1013,8 @@ class GameLoop:
         return mask
 
     def _dress_player(self, f, mask):
+        if self.outfit_id == 'none':
+            return
         # the whole body becomes the suit; only the pen stays visible
         now_s = time.monotonic()
         source = (self.cap.index, self.mode_session)
@@ -1019,11 +1030,15 @@ class GameLoop:
             if cost is not None:
                 self.stats.add("pose_infer", cost)
         self._detect_face_for_suit(f, body_pose)
-        with self.stats.stage("suit"):
-            f.frame = suit.dress(f.frame, mask, f.face_box, f.pen_mask, now_s,
-                                 original=f.clean, pose=body_pose,
-                                 renderer=self.suit_renderer, source=source, player=body,
-                                 stats=self.stats, helmet_only=not self.suit_on)
+        f.body_pose = body_pose
+        if self.outfit_id != 'astronaut':
+            self.suit_renderer.last_parts = []
+        if self.outfit_id == 'astronaut':
+            with self.stats.stage("suit"):
+                f.frame = suit.dress(f.frame, mask, f.face_box, f.pen_mask, now_s,
+                                    original=f.clean, pose=body_pose,
+                                    renderer=self.suit_renderer, source=source, player=body,
+                                    stats=self.stats, helmet_only=not self.suit_on)
         if f.face_box is None and self.suit_renderer.head is not None:
             f.face_box = self.suit_renderer.head[0]   # keeps the face out of the hand search
         # the saber hilt attaches to these gloves (pose socket, no extra inference)
@@ -1032,6 +1047,18 @@ class GameLoop:
         if not f.saber_hands:
             f.saber_hands = lightsaber.pose_grips(body_pose)
             f.pose_hands = bool(f.saber_hands)
+
+    def _draw_outfit_head(self, f):
+        if self.outfit_id not in ('knight','chef'):
+            return
+        self._detect_face_for_suit(f, f.body_pose)
+        with self.stats.stage('outfit'):
+            self.outfit_renderer.draw_head(f.frame,f.clean,self.outfit_id,f.face_box,
+                f.body_pose,now=f.now,source=(self.cap.index,self.mode_session),keep=f.pen_mask)
+        if self.outfit_renderer.tracker is not None and self.outfit_renderer.tracker.head is not None:
+            f.face_box = self.outfit_renderer.tracker.head[0]
+        if self.outfit_renderer.missing:
+            draw_text(f.frame,'Outfit-Grafik fehlt',(20,180),scale=.6,color=(80,80,255))
 
     def _detect_face_for_suit(self, f, pose):
         """Bound YuNet calls even when eyes/head disappear (#115).
@@ -1053,7 +1080,7 @@ class GameLoop:
             return
         self.stats.count("face_suit_frames")
         eyes = pose is not None and pose.valid(2) and pose.valid(5)
-        head = not changed and self.suit_renderer.head is not None
+        head = not changed and self.suit_renderer is not None and self.suit_renderer.head is not None
         if not eyes:
             self.stats.count("face_eyes_invalid")
         if not head:
@@ -1086,11 +1113,19 @@ class GameLoop:
         self.previews[self.cap.index] = cv2.resize(f.clean, cameras.PREVIEW_SIZE)
         available = sorted(self.previews)
         cam_tiles = camera_tiles(w, h, len(available))
+        if self.outfit_open:
+            self._outfit_screen(f)
+            return
         self._menu_clicks(available, sbtn, swatches)
+        if self.outfit_open:
+            self._outfit_screen(f)
+            return
 
         player_t = player_target(w, h) if self.identifier else None
         challenge_t = challenge_target(w, h)
         targets = menu_targets(w, h, self.identifier is not None)
+        ox,oy,ow,oh = outfits.button(w,h)
+        targets.append((ox+ow//2,oy+oh//2,min(ow,oh)//2))
         if self.settings_open or self.camera_open:
             active, progress, confirmed = None, 0.0, None
         else:
@@ -1105,20 +1140,54 @@ class GameLoop:
                       scale=0.6, color=(80, 80, 255), center=True)
         if not self.settings_open and not self.camera_open:
             _draw_background_button(f.frame, background_button(w, h), self.bg_mode)
-            if config.SUIT_ENABLED:
+            if config.SUIT_ENABLED and self.outfit_id == 'astronaut':
                 _draw_suit_button(f.frame, suit_button(w, h), self.suit_on)
             _draw_zoom_button(f.frame, zoom_button(w, h), self.zoom,
                               auto=self.green_span is not None
                               and self.bg_mode == background.MODE_GREENSCREEN)
+            outfits.draw_button(f.frame,self.outfit_id)
         if show_camera_button(available):
             _draw_camera_button(f.frame, cbtn, self.cap.index, self.camera_open)
         if self.camera_open:
             draw_camera_panel(f.frame, cam_tiles, available, self.cap.index, self.previews)
-        self._menu_confirmed(f, confirmed)
+        if confirmed == len(targets)-1:
+            self.outfit_open = True
+            self.dwell.reset(require_exit=True)
+        else:
+            self._menu_confirmed(f, confirmed)
+
+    def _outfit_screen(self, f):
+        h,w=f.frame.shape[:2]
+        targets=outfits.targets(w,h)
+        active,progress,confirmed=self.dwell.update(f.point,targets)
+        if self.click is not None:
+            confirmed=next((i for i,t in enumerate(targets) if _hit(self.click,t)),None)
+            self.click=None
+        if confirmed is not None:
+            if confirmed == len(outfits.CATALOG):
+                self.outfit_open=False
+            else:
+                self._set_outfit(tuple(outfits.CATALOG)[confirmed])
+            self.dwell.reset(require_exit=True)
+        outfits.draw_panel(f.frame,self.outfit_id,active,progress)
+
+    def _set_outfit(self, kind):
+        self.outfit_id=outfits.normalize(kind)
+        self.outfit_renderer.reset()
+        if self.suit_renderer is not None:
+            self.suit_renderer.reset()
+        self.saber._reset()
+        cameras.save_outfit(config.SETTINGS_FILE,self.outfit_id)
+        logger.info('Outfit selected: %s',self.outfit_id)
 
     def _menu_clicks(self, available, sbtn, swatches):
         """A mouse click in the menu: camera selection, background mode or pen colour."""
         w, h = config.WIDTH, config.HEIGHT
+        if self.click is not None and not self.camera_open and not self.settings_open:
+            if _in_rect(self.click,outfits.button(w,h)):
+                self.outfit_open=True
+                self.dwell.reset(require_exit=True)
+                self.click=None
         if self.click is not None:
             was_open = self.camera_open
             self.camera_open = handle_camera_click(self.click, self.camera_open, available,
@@ -1141,7 +1210,8 @@ class GameLoop:
                 self._set_zoom(zoom)
                 self.dwell.reset()
                 self.click = None
-        if self.click is not None and config.SUIT_ENABLED and not self.settings_open:
+        if (self.click is not None and config.SUIT_ENABLED and not self.settings_open
+                and self.outfit_id == 'astronaut'):
             suit_on = handle_suit_click(self.click, self.suit_on, w, h)
             if suit_on != self.suit_on:           # click toggled the suit
                 self._set_suit(suit_on)
@@ -1330,7 +1400,9 @@ class GameLoop:
         game.tick_powerups(f.now)
         game.update(self.blade, f.dt, self.motion)    # seconds, not frames (#42, PERF-01)
         game.draw(f.frame)
-        self.blade.draw(f.frame, config.SABER_COLOR if config.SABER_ENABLED else None)
+        trail = (outfits.CATALOG[self.outfit_id].color if self.outfit_id in ('knight','chef')
+                 else config.SABER_COLOR)
+        self.blade.draw(f.frame, trail if config.SABER_ENABLED and self.outfit_id!='none' else None)
         game.draw_hud(f.frame)
         game.draw_combo(f.frame)
         game.draw_feedback(f.frame)
@@ -1394,7 +1466,8 @@ class GameLoop:
 
     def _draw_saber(self, f):
         """The pen as a lightsaber, on every screen (drawn last, like a cursor)."""
-        if not config.SABER_ENABLED:
+        kind = getattr(f,'outfit_id',self.outfit_id)
+        if not config.SABER_ENABLED or kind == 'none':
             return
         # tip = pen point (the only thing that cuts); the hilt sits on the glove the
         # suit drew from the pose (#46), otherwise on the hand found by skin colour --
@@ -1410,7 +1483,7 @@ class GameLoop:
                 if not cached_skin:cached_skin.append(lightsaber.skin_mask(f.clean))
                 return cached_skin[0]
             source=(self.cap.index,self.mode_session,self.bg_mode,f.frame.shape,self.pen_color.name,
-                    self.suit_on)
+                    self.suit_on,kind)
             band,hilt=lightsaber.measure_band(f.clean,f.point)     # blue band on the pen (#133)
             weapon=self.saber.update(f.point,skin if f.point is not None else None,f.face_box,
                                      hands=f.saber_hands,now=f.now,source=source,
@@ -1424,8 +1497,11 @@ class GameLoop:
                 occlusion=(0,0,cached_skin[0])
             elif occlusion is None and (f.pose_hands or band is not None) and weapon is not None:
                 occlusion=lightsaber.hand_skin_patch(f.clean,weapon)   # pose hand (#133)
+            kwargs={}
+            if kind in ('knight','chef'):
+                kwargs['artwork']=lambda frame,pose: self.outfit_renderer.draw_weapon(frame,pose,kind)
             lightsaber.draw_saber(f.frame,weapon,config.SABER_COLOR,
-                                  occlusion=occlusion,opacity=self.saber.visibility)
+                                  occlusion=occlusion,opacity=self.saber.visibility,**kwargs)
 
     def _show(self, f):
         """Show the picture and return the pressed key (the stage timer closes the frame)."""

@@ -1,0 +1,25 @@
+{
+  "opencv": "4.13.0",
+  "threads": 1,
+  "scene": [
+    960,
+    720
+  ],
+  "timings": [
+    {
+      "stage": "knight",
+      "iterations": 100,
+      "median_ms": 1.364,
+      "p95_ms": 1.555,
+      "mean_ms": 1.381
+    },
+    {
+      "stage": "chef",
+      "iterations": 100,
+      "median_ms": 1.058,
+      "p95_ms": 1.252,
+      "mean_ms": 1.079
+    }
+  ],
+  "limits": "Synthetic geometry / warm render only, not live FPS."
+}

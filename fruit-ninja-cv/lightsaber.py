@@ -630,7 +630,7 @@ def _grip_patch(frame,saber,occlusion):
     return x0,y0,raw,alpha
 
 
-def draw_saber(frame, saber, color=None, *, occlusion=None, opacity=1.):
+def draw_saber(frame, saber, color=None, *, occlusion=None, opacity=1., artwork=None):
     """Draw a grounded weapon, optionally fading through a short visual dropout."""
     if saber is None or opacity<=0:return frame
     color=config.SABER_COLOR if color is None else color
@@ -641,7 +641,10 @@ def draw_saber(frame, saber, color=None, *, occlusion=None, opacity=1.):
         x1,y1=np.minimum(points.max(axis=0)+margin+1,(frame.shape[1],frame.shape[0]))
         if x1>x0 and y1>y0:snapshot=(x0,y0,x1,y1,frame[y0:y1,x0:x1].copy())
     patch=_grip_patch(frame,saber,occlusion)
-    _draw_weapon(frame,saber,color)
+    if artwork is None:
+        _draw_weapon(frame,saber,color)
+    else:
+        artwork(frame,saber)
     if patch is not None:
         x,y,raw,alpha=patch;h,w=raw.shape[:2];roi=frame[y:y+h,x:x+w]
         roi[:]=np.rint(raw*alpha+roi*(1-alpha)).astype(np.uint8)

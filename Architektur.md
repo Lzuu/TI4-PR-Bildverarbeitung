@@ -59,6 +59,33 @@ Kamera ─► main (Loop, States, Input)
 5. `Game.draw` + `Blade.draw` + HUD zeichnen ins Frame; `main` zeigt es an.
 
 ## Architekturentscheidungen (ADR-Kurzform)
+- **Comic-Outfit-Auswahl (Ritter/Koch).** `outfits.py` hält einen zentralen Katalog
+  aus Outfit-ID, Kopfbedeckung und zugehöriger Waffe. Astronaut bleibt Vorgabe;
+  Ritter trägt generierten offenen Helm/Schwert, Koch Mütze/Löffel, `none` zeigt
+  den echten Spieler/Stift. Die Auswahl ist im Menü per Maus oder Stift-Dwell
+  erreichbar, bietet Live-Vorschau und wird in den bestehenden Einstellungen
+  gespeichert. Wechsel setzen Kopf-/Anzug-/Waffen-Zustände zurück; alle Teile
+  eines angezeigten Frames verwenden dieselbe Auswahl. Der Anzugkörper-Schalter
+  betrifft weiterhin nur Astronauten. Für Ritter/Koch wird keine EVA-Kleidung
+  über den echten Körper gelegt.
+  Vier einmalig mit dem eingebauten Imagegen-Werkzeug erzeugte PNGs werden lokal
+  aus `outfit_assets/` geladen (Alpha, Prompts und Anker mitgeliefert). Bilder
+  werden einmalig vormultipliziert skaliert und begrenzt gecacht, damit versteckte
+  RGB-Werte transparenter Bereiche keine Säume erzeugen. Der offene Ritterhelm
+  nimmt das aktuelle unveränderte Kameragesicht auf; die Mütze sitzt darüber.
+  Vorhandene Pose-/Gesichtserkennung und der getestete Kopf-Filter liefern die
+  Transformation. Bei niedriger Bildrate überbrückt die Comic-Kopfbedeckung die
+  ausgelassenen Gesichtssuchframes zeitbezogen, maximal 0,4 s; Quellenwechsel
+  verwirft den Zustand. Das bisherige Astronauten-Halteverhalten bleibt Standard.
+  Erkennung läuft nur auf `f.clean`. Köpfe funktionieren auch ohne ausgetauschten
+  Hintergrund oder sichtbaren Stift. Waffenspitze und Griffzentrum werden aus
+  dem vorhandenen SaberTracker abgebildet; dessen Hand-/Band-/Hautzuordnung,
+  Fingerüberdeckung und Ausblendung werden wiederverwendet. Punkt-/Schnittregeln
+  bleiben stiftbasiert. Keine neue Handerkennung, Rüstung oder Vollklingenkollision
+  aus den umfassenderen Issues #36/#37 wird damit als erledigt erklärt.
+  Fehlende Assets/Anker werden einmal geloggt und mit Hinweis bzw. einfacher
+  Controllerlinie behandelt. Vorschau, Offline-Zeiten und Live-Grenzen stehen in
+  `docs/comic-outfits/`; keine Laufzeitgenerierung oder neuen Modellabhängigkeiten.
 - **Gemeinsames Teileprofil und Materialkalibrierung (#109).**
   `suit_proportions.py` bündelt die relativen Breiten, Manschettenbeziehungen,
   Hand-Längengrenzen und die bestehenden Überlappungs-/Ärmelprofile. Alle Maße

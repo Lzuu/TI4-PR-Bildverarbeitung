@@ -9,6 +9,19 @@ Projekt im Modul **Bildverarbeitung** (TI, Semester 4 – HS Albstadt-Sigmaringe
 Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
 
 ## Features
+- **Comic-Outfits:** Im Startmenü rechts **„Outfit“** anklicken oder den Stift auf
+  den Schalter halten. **Astronaut + Lichtschwert**, **Ritterhelm + Schwert**,
+  **Kochmütze + Kochlöffel** oder **Ohne Outfit** wählen und mit **OK** schließen.
+  Karten sind per Maus oder Stift-Dwell auswählbar; die Wahl wird gespeichert und
+  bleibt über Runden hinweg aktiv. Oben bleibt die Live-Vorschau sichtbar.
+  Ritter/Koch nutzen echte Kleidung und neue Comic-Kopfbedeckungen; der bestehende
+  Astronaut bleibt erhalten. Der Anzugkörper-Schalter wird nur beim Astronauten
+  angezeigt. Grafikwahl ändert keine Punkte, Schnittgeste oder Trefferreichweite;
+  weiterhin mit der erkannten Stiftspitze schneiden. Kopf im Bild halten und
+  für Ritterkamm/Kochmütze etwas Platz über dem Kopf lassen.
+  Die neuen PNGs werden lokal geladen, keine zusätzliche Installation/Generierung
+  zur Laufzeit. Start unverändert mit `python main.py`. Vorschau ohne Kamera:
+  `python tools/preview_outfits.py`. [Bilder, Verfahren und Grenzen](../docs/comic-outfits/README.md).
 - **Einheitliche Sprite-Anzugteile (#109):** Bei `SUIT_STYLE="rig"` verwenden
   Ärmel, Handschuhe, Beine und Stiefel ein gemeinsames Körpermaß. Manschetten
   werden aus den tatsächlichen Materialbreiten passend zum Nachbarteil berechnet;

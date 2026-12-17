@@ -1,0 +1,178 @@
+"""Comic outfits: paired selection, face retention and tracked weapon geometry."""
+import json
+import cv2
+import numpy as np
+import pytest
+
+import cameras
+import outfits
+from lightsaber import Saber
+
+
+def test_selection_pairs_and_settings_preserve_other_preferences(tmp_path):
+    p = tmp_path/'settings.json'
+    p.write_text(json.dumps({'zoom':1.5, 'outfit':'invalid'}))
+    assert outfits.normalize(cameras.load_outfit(p)) == 'astronaut'
+    for kind in ('knight','chef','none','astronaut'):
+        cameras.save_outfit(p,kind)
+        assert cameras.load_outfit(p) == kind
+    assert json.loads(p.read_text())['zoom'] == 1.5
+    assert outfits.CATALOG['knight'].weapon == 'knight-sword'
+    assert outfits.CATALOG['chef'].weapon == 'chef-spoon'
+
+
+@pytest.mark.parametrize('kind',['knight','chef'])
+def test_generated_asset_alpha_and_head_preserves_real_face(kind):
+    renderer = outfits.OutfitRenderer()
+    raw = np.full((400,500,3),(80,140,200),np.uint8)
+    cv2.circle(raw,(245,174),5,(20,30,40),-1)
+    original = raw.copy()
+    out = raw.copy()
+    renderer.draw_head(out,raw,kind,(210,130,80,100),None,now=1,source=0)
+    assert np.array_equal(raw,original)
+    assert np.array_equal(out[155:210,230:270],raw[155:210,230:270])
+    assert np.any(out != raw)
+    asset = outfits.load_asset(outfits.CATALOG[kind].head)
+    assert asset.image.shape[2] == 4 and asset.image[:,:,3].min() == 0
+    assert asset.image[:,:,3].max() >= 250
+
+
+def test_head_loss_and_source_change_do_not_leave_floating_hat():
+    renderer = outfits.OutfitRenderer()
+    raw = np.full((400,500,3),90,np.uint8)
+    renderer.draw_head(raw.copy(),raw,'chef',(210,130,80,100),None,now=1,source=0)
+    out = raw.copy()
+    renderer.draw_head(out,raw,'chef',None,None,now=1.5,source=0)
+    assert np.array_equal(out,raw)
+    renderer.draw_head(out,raw,'chef',None,None,now=1.6,source=1)
+    assert np.array_equal(out,raw)
+
+
+def test_head_survives_two_scheduled_skips_at_low_camera_rate():
+    renderer=outfits.OutfitRenderer()
+    raw=np.full((400,500,3),90,np.uint8)
+    renderer.draw_head(raw.copy(),raw,'chef',(210,130,80,100),None,now=1,source=0)
+    for now in (1.125,1.25):
+        out=raw.copy()
+        renderer.draw_head(out,raw,'chef',None,None,now=now,source=0)
+        assert np.any(out != raw)
+    out=raw.copy()
+    renderer.draw_head(out,raw,'chef',None,None,now=1.75,source=0)
+    assert np.array_equal(out,raw)
+
+
+def test_no_outfit_keeps_current_pen_visible_over_replaced_background(monkeypatch,tmp_path):
+    import main as m
+    from loop_harness import FakeCamera,green_frame,with_pen,run_loop
+    cameras.save_outfit(tmp_path/'settings.json','none')
+    monkeypatch.setattr(m,'initial_state',lambda identifier:m.STATE_MENU)
+    monkeypatch.setattr(m.background,'greenscreen_mask',lambda frame,**k:np.zeros(frame.shape[:2],np.uint8))
+    seen=[]
+    original=m.GameLoop._draw_outfit_head
+    def show(loop,f):
+        original(loop,f)
+        seen.append((f.frame[300,350].copy(),f.clean[300,350].copy()))
+    monkeypatch.setattr(m.GameLoop,'_draw_outfit_head',show)
+    run_loop(monkeypatch,tmp_path,FakeCamera([with_pen(green_frame(),350)]),2,
+             BG_MODE='greenscreen',SUIT_ENABLED=True,SABER_ENABLED=True)
+    assert seen and all(np.array_equal(a,b) for a,b in seen)
+
+
+@pytest.mark.parametrize('kind',['knight','chef'])
+def test_weapon_grip_and_tip_transform_follow_tracking_and_clip(kind):
+    saber = Saber((250,50),(250,260),(250,310))
+    frame = np.full((400,500,3),70,np.uint8)
+    renderer = outfits.OutfitRenderer()
+    assert renderer.draw_weapon(frame,saber,kind)
+    assert np.any(frame != 70)
+    meta = outfits.asset_meta(outfits.CATALOG[kind].weapon)
+    matrices = outfits.weapon_matrices(saber,meta)
+    for matrix, anchors, targets in matrices:
+        assert np.allclose(cv2.transform(np.array([anchors],np.float32),matrix)[0],targets,atol=.01)
+    renderer.draw_weapon(frame,Saber((-20,-100),(-20,-20),(-20,30)),kind)
+    assert np.all(frame[:,300:] == 70)
+
+
+def test_none_does_not_draw_head_or_weapon():
+    renderer = outfits.OutfitRenderer()
+    raw = np.full((300,400,3),90,np.uint8)
+    out = raw.copy()
+    renderer.draw_head(out,raw,'none',(150,80,80,100),None,now=1,source=0)
+    assert not renderer.draw_weapon(out,Saber((100,30),(100,150),(100,190)),'none')
+    assert np.array_equal(out,raw)
+
+
+def test_real_menu_selects_pairs_saves_and_resets_tracking(monkeypatch,tmp_path):
+    import main as m
+    from loop_harness import FakeCamera,green_frame,with_pen,run_loop
+    monkeypatch.setattr(m,'initial_state',lambda identifier:m.STATE_MENU)
+    loops=[]
+    original=m.GameLoop._set_outfit
+    def record(loop,kind):
+        original(loop,kind)
+        loops.append((loop.outfit_id,loop.outfit_renderer.source,loop.suit_renderer.last_parts))
+    monkeypatch.setattr(m.GameLoop,'_set_outfit',record)
+    def click(n,mouse):
+        if n==1:
+            x,y,w,h=outfits.button(m.config.WIDTH,m.config.HEIGHT)
+            mouse(cv2.EVENT_LBUTTONDOWN,x+w//2,y+h//2,0,None)
+        if n in (2,3,4,5):
+            idx={2:1,3:2,4:3,5:0}[n]
+            x,y,_=outfits.targets(m.config.WIDTH,m.config.HEIGHT)[idx]
+            mouse(cv2.EVENT_LBUTTONDOWN,x,y,0,None)
+    run_loop(monkeypatch,tmp_path,FakeCamera([with_pen(green_frame(),200)]),7,on_frame=click,
+             BG_MODE='greenscreen',SUIT_ENABLED=True,SABER_ENABLED=True,frame_interval=1/30)
+    assert [r[0] for r in loops] == ['knight','chef','none','astronaut']
+    assert all(r[1] is None and not r[2] for r in loops)
+    assert cameras.load_outfit(tmp_path/'settings.json') == 'astronaut'
+
+
+def test_custom_head_works_without_background_or_a_pen(monkeypatch,tmp_path):
+    import main as m
+    from loop_harness import FakeCamera,green_frame,run_loop
+    from test_main_loop import CountingIdentifier
+    cameras.save_outfit(tmp_path/'settings.json','chef')
+    seen=[]
+    original=outfits.OutfitRenderer.draw_head
+    def record(self,frame,raw,*args,**kwargs):
+        before=frame.copy();original(self,frame,raw,*args,**kwargs)
+        seen.append(np.any(before != frame))
+    monkeypatch.setattr(outfits.OutfitRenderer,'draw_head',record)
+    monkeypatch.setattr(m,'initial_state',lambda identifier:m.STATE_MENU)
+    run_loop(monkeypatch,tmp_path,FakeCamera([green_frame()]),6,identifier=CountingIdentifier(),
+             BG_MODE='off',SUIT_ENABLED=False,SABER_ENABLED=False,frame_interval=1/30)
+    assert seen and all(seen)
+
+
+def test_camera_dwell_opens_and_selects_outfit_without_starting_game(monkeypatch,tmp_path):
+    import main as m
+    from dwell import DwellTracker
+    from loop_harness import FakeCamera,green_frame,with_pen,run_loop
+    monkeypatch.setattr(m,'initial_state',lambda identifier:m.STATE_MENU)
+    x,y,w,h=outfits.button(m.config.WIDTH,m.config.HEIGHT)
+    choice=outfits.targets(m.config.WIDTH,m.config.HEIGHT)[2][:2]
+    points=[(40,40)]*3+[(x+w//2,y+h//2)]*6+[(40,40)]*3+[choice]*8
+    frames=[with_pen(green_frame(),round(px),round(py)+30) for px,py in points]
+    camera=FakeCamera(frames)
+    monkeypatch.setattr(m,'DwellTracker',lambda hold:DwellTracker(hold,time_fn=lambda:camera.reads/30))
+    run_loop(monkeypatch,tmp_path,camera,len(frames),BG_MODE='off',SUIT_ENABLED=False,
+             SABER_ENABLED=False,DWELL_SECONDS=.05,frame_interval=1/30)
+    assert cameras.load_outfit(tmp_path/'settings.json') == 'chef'
+    assert not (tmp_path/'hs.json').exists()
+
+
+def test_missing_assets_are_logged_and_weapon_has_controlled_fallback(monkeypatch,tmp_path,caplog):
+    outfits.load_asset.cache_clear();outfits.asset_meta.cache_clear()
+    monkeypatch.setattr(outfits,'ASSET_DIR',tmp_path)
+    try:
+        renderer=outfits.OutfitRenderer()
+        frame=np.full((300,400,3),90,np.uint8)
+        saber=Saber((100,30),(100,150),(100,190))
+        renderer.draw_weapon(frame,saber,'chef')
+        assert renderer.missing and np.any(frame != 90)
+        assert 'Outfit asset unavailable' in caplog.text
+        count=len(caplog.records)
+        renderer.draw_weapon(frame,saber,'chef')
+        assert len(caplog.records)==count  # failures are cached, not logged every frame
+    finally:
+        outfits.load_asset.cache_clear();outfits.asset_meta.cache_clear()
