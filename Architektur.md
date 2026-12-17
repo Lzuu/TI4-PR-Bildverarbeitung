@@ -59,6 +59,19 @@ Kamera ─► main (Loop, States, Input)
 5. `Game.draw` + `Blade.draw` + HUD zeichnen ins Frame; `main` zeigt es an.
 
 ## Architekturentscheidungen (ADR-Kurzform)
+- **Ritter-Sehschlitz und Comic-Küchenmesser.** Der Outfit-Katalog nutzt neu
+  generierte lokale PNGs für einen Helm mit geschlossenem Gesichtsschutz und
+  ein Küchenmesser statt Kochlöffel. Helm-Skalierung und Augenöffnung haben
+  getrennte kalibrierte Maße; der schmale Sehschlitz bestimmt nur den Anker.
+  Zwei gültige Pose-Augen innerhalb der aktuellen Gesichtsbox liefern die Mitte,
+  sonst wird die mit dem Kopf gedrehte Position relativ zur Gesichtshöhe geschätzt.
+  Eine gecachte, aus Asset-Alpha und Schlitzmaßen gebildete Maske restauriert nur
+  die aktuellen Augenpixel aus `f.clean`. Unteres Gesicht bleibt verdeckt, die
+  bisherige großflächige Gesichtsrestaurierung entfällt beim Ritter. Kopf-Filter,
+  Ausfall-/Quellbehandlung und Stiftüberdeckung bleiben aktiv. Das Messer nutzt
+  neue Griff-/Spitzenanker und die bestehende Waffenpose; Spielregeln bleiben
+  stiftbasiert. Tests/Vorschauen dokumentieren Augen-/Griffverankerung und Grenzen
+  ohne Live-Webcam; Prompts liegen in `outfit_assets/visor-knife-generation.json`.
 - **Kompakte Comic-Kopfbedeckungen.** Zwei neue lokale Imagegen-Edits ersetzen
   die zu lange Toque und den langen Ritterhelm im Katalog. Die Mütze ist auf
   1,3 Gesichtshöhen begrenzt und 7 % breiter; ein expliziter Kopfbandanker

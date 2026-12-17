@@ -42,6 +42,15 @@ im Katalog. Sie wurden als separate transparente Imagegen-Edits erzeugt, ohne
 nachträgliche Retusche der Quelldateien. Prompts: `headwear-proportions-generation.json`.
 Normierte Öffnungsmaße bzw. Kopfbandanker liegen in `anchors.json`.
 
+Aktuelle Ritter-/Kochwaffen-Variante: `knight-helmet-visor.png` ersetzt den offenen
+Helm, `chef-knife.png` ersetzt den Kochlöffel im Katalog. Beide wurden neu im
+gleichen Comicstil generiert und erhielten einen Imagegen-Edit für das Alpha-Matte.
+Der Helm enthält genau einen transparenten Sehschlitz, keine eingebauten Augen;
+Metallplatte und Lüftungsdetails sind deckend. `anchors.json` trennt Augenanker
+und Schlitzgröße vom Gesichtsmaß für die Skalierung. Beim Messer sind Spitze,
+Griffzentrum und Griffbreite kalibriert. Die genaue Promptfolge steht in
+`visor-knife-generation.json`. Alte Varianten bleiben als Quellen erhalten.
+
 Laden maximal 512 Pixel an der langen Seite, höchstens acht gecachte Sprites.
 Kulissen werden separat einmal geladen und proportional auf die Zielgröße
 zugeschnitten; bis zu sechs Zielbilder werden gecacht.

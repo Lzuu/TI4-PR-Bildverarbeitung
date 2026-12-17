@@ -11,7 +11,7 @@ Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
 ## Features
 - **Comic-Outfits:** Im Startmenü rechts **„Outfit“** anklicken oder den Stift auf
   den Schalter halten. **Astronaut + Lichtschwert**, **Ritterhelm + Schwert**,
-  **Kochmütze + Kochlöffel** oder **Ohne Outfit** wählen und mit **OK** schließen.
+  **Kochmütze + Küchenmesser** oder **Ohne Outfit** wählen und mit **OK** schließen.
   Karten sind per Maus oder Stift-Dwell auswählbar; die Wahl wird gespeichert und
   bleibt über Runden hinweg aktiv. Oben bleibt die Live-Vorschau sichtbar.
   Ritter/Koch nutzen echte Kleidung und neue Comic-Kopfbedeckungen; der bestehende
@@ -31,8 +31,10 @@ Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
   `config.BG_MODE` auf `greenscreen` (Standard) oder `yolo` setzen, alternativ
   im Normalmodus mit Taste `b` ein leeres Referenzbild aufnehmen. Ohne Maske
   bleibt das Kamerabild erhalten. Die neu generierte Mütze ist kompakter und
-  etwas breiter; der neue Ritterhelm wird an seiner vermessenen Gesichtsöffnung
-  auf das erkannte Gesicht angepasst. Oben etwas Platz für Mütze/Helmkamm lassen.
+  etwas breiter. Der Ritterhelm hat einen heruntergelassenen Gesichtsschutz:
+  Nur die echten Augen sind durch einen transparenten Sehschlitz sichtbar.
+  Größe folgt dem Gesicht, der Schlitz folgt gültigen Pose-Augenpunkten oder einer
+  Schätzung aus dem Gesichtsrechteck. Oben Platz für Mütze/Helmkamm lassen.
 - **Einheitliche Sprite-Anzugteile (#109):** Bei `SUIT_STYLE="rig"` verwenden
   Ärmel, Handschuhe, Beine und Stiefel ein gemeinsames Körpermaß. Manschetten
   werden aus den tatsächlichen Materialbreiten passend zum Nachbarteil berechnet;

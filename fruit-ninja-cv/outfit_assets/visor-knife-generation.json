@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-17",
+  "tool": "built-in image_gen.imagegen",
+  "assets": [
+    {
+      "file": "knight-helmet-visor.png",
+      "reference": "knight-helmet-compact.png",
+      "transparent_background": true,
+      "prompt": "Use case: precise-object-edit. Edit target: the attached compact open knight helmet sprite. Create a replacement for our webcam game's Ritter outfit, preserving exactly its front view, compact head-fitting proportions, silver metal cel shading, thick dark burgundy outlines, modest red feather crest and polished bright comic-game style. Change the open face to a CLOSED DOWN medieval knight visor: a solid silver steel faceplate covers nose, cheeks, mouth and chin, leaving ONLY ONE narrow horizontal open EYE SLIT at eye level. Eye slit must be genuinely TRANSPARENT alpha, not black paint, so real player eyes can be composited behind it. Slit is broad enough for both eyes, about 70 percent of total shell width and 10-12 percent of metal shell height, gently tapered rounded ends, one uninterrupted opening without center bar. Solid nose ridge and lower face plate below, tiny dark painted breathing vents that are NOT transparent holes. Keep helmet short and fitted: no long gorget, no chest armor, no stretched chin. Centered straight-on empty wearable sprite with no face or eyes drawn in. Genuine transparent alpha exterior and eye slit, no color haze, no glow, no shadow outside object, no text, no mannequin.",
+      "cleanup_prompt": "Use case: background-extraction. Edit ONLY the alpha matte of the attached game sprite: completely remove all ambient burgundy/pink glow, haze, low-opacity smudges and shadows outside the actual hard outlined object. Preserve the actual silhouette, dark solid outline, all colors and internal cel shading, proportions, canvas size and exact object position. Exterior pixels outside the immediate antialiased edge must have exactly alpha zero. Clean cutout PNG with genuine transparency, no new backdrop, no added glow, no redesign. For the helmet preserve the ONE transparent horizontal eye slit in its exact position and keep the nose/mouth/chin faceplate and dark painted ventilation slots opaque. For the knife preserve blade, bolster and riveted handle, full pointed tip and pommel. Do not remove the solid burgundy contour itself."
+    },
+    {
+      "file": "chef-knife.png",
+      "reference": "chef-spoon.png (style only)",
+      "transparent_background": true,
+      "prompt": "Use case: stylized-concept. The attached wooden spoon is a STYLE REFERENCE ONLY from our webcam Fruit Ninja game; replace the spoon with ONE handsome chef's KITCHEN KNIFE sprite in precisely the same bright polished comic gaming style: thick dark burgundy outline, bold clean cel shaded colors and simple glossy highlights. Subject: classic European chef knife with broad tapered silver-gray steel blade, pointed upper tip, curved cutting edge, straight spine, dark charcoal short handle with three small brass rivets and steel bolster. No wood spoon, no other utensil, no hands. Full knife perfectly upright: blade pointing UP, handle pointing DOWN, main tip-to-grip axis vertical. Blade about 65 percent total length, handle about 30 percent, clear proportions suitable to attach handle to tracked hand and point to tracked pen. All parts stay in frame with modest transparent margin. Crisp isolated 2D game sprite with genuine transparent background alpha; NO ambient glow, NO colored haze, NO ground shadow, NO background, no text or logo.",
+      "cleanup_prompt": "Use case: background-extraction. Edit ONLY the alpha matte of the attached game sprite: completely remove all ambient burgundy/pink glow, haze, low-opacity smudges and shadows outside the actual hard outlined object. Preserve the actual silhouette, dark solid outline, all colors and internal cel shading, proportions, canvas size and exact object position. Exterior pixels outside the immediate antialiased edge must have exactly alpha zero. Clean cutout PNG with genuine transparency, no new backdrop, no added glow, no redesign. For the helmet preserve the ONE transparent horizontal eye slit in its exact position and keep the nose/mouth/chin faceplate and dark painted ventilation slots opaque. For the knife preserve blade, bolster and riveted handle, full pointed tip and pommel. Do not remove the solid burgundy contour itself."
+    }
+  ],
+  "calibration": {
+    "visor_slit": "Largest enclosed transparent region (alpha<16): x373,y618,width534,height76 in1283x1226 source. Fit size563x606 source units describes face, independent of slit height.",
+    "knife": "Source1024x1536: tip approximately(553,45), grip center(514,1238), handle reference width164."
+  }
+}
