@@ -117,7 +117,7 @@ def _circle_hits_box(t, box):
 @pytest.mark.parametrize("w,h,scale", SCREENS)
 def test_menu_circles_and_captions_do_not_collide(monkeypatch, w, h, scale):
     monkeypatch.setattr(config, "SCALE", scale)
-    ts = m.menu_layout(w, h, True)
+    ts = m.menu_layout(w, h, True, extras=True)
     assert len(ts) == 4 + 4 + 1                 # Start, Quit, Challenge, Player, 4 outfits, extras
     for i, a in enumerate(ts):
         cx, cy, r = a
@@ -143,6 +143,12 @@ def test_outfits_sit_right_of_start_and_player_is_small_bottom_right(monkeypatch
     px, py, pr = m.player_target(w, h)
     assert pr < m.challenge_target(w, h)[2] / 2
     assert px > w * 0.75 and py > h * 0.75
+
+
+def test_extras_switch_is_only_a_target_while_the_chef_is_chosen():
+    w, h = config.WIDTH, config.HEIGHT
+    assert m.menu_layout(w, h, True, extras=True)[-1] == m.extras_target(w, h)
+    assert m.extras_target(w, h) not in m.menu_layout(w, h, True, extras=False)
 
 
 def test_menu_layout_without_face_id_has_no_player_circle():

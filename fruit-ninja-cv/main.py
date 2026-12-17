@@ -272,9 +272,11 @@ def menu_targets(w, h, with_player):
     return targets
 
 
-def menu_layout(w, h, with_player):
-    """All dwell targets of the start menu: ``menu_targets``, then the outfits, then extras."""
-    return menu_targets(w, h, with_player) + outfit_targets(w, h) + [extras_target(w, h)]
+def menu_layout(w, h, with_player, extras=True):
+    """All dwell targets of the start menu: ``menu_targets``, the outfits, then -- only
+    while the chef is chosen -- the Koch-Extras switch."""
+    targets = menu_targets(w, h, with_player) + outfit_targets(w, h)
+    return targets + [extras_target(w, h)] if extras else targets
 
 
 def new_game(mode, difficulty, sounds):
@@ -980,8 +982,10 @@ class GameLoop:
     def _menu_screen(self, f):
         w, h = config.WIDTH, config.HEIGHT
         with_player = self.identifier is not None
-        targets = menu_layout(w, h, with_player)
+        show_extras = self.outfit_id == "chef"    # the switch only means something for the chef
+        targets = menu_layout(w, h, with_player, extras=show_extras)
         first_outfit = len(menu_targets(w, h, with_player))
+        outfit_ts = targets[first_outfit:first_outfit + len(outfits.CATALOG)]
         active, progress, confirmed = self.dwell.update(f.point, targets)
         if self.click is not None:                # mouse: only outfits and extras (#152, #158)
             clicked = next((i for i, t in enumerate(targets) if _hit(self.click, t)), None)
@@ -992,7 +996,8 @@ class GameLoop:
                   active if active is not None and active < first_outfit else None, progress,
                   f.point, targets[MENU_PLAYER] if with_player else None,
                   self.player if with_player else None, challenge_t=targets[MENU_CHALLENGE])
-        outfits.draw_choices(f.frame, targets[first_outfit:-1], targets[-1], self.outfit_id,
+        outfits.draw_choices(f.frame, outfit_ts, targets[-1] if show_extras else None,
+                             self.outfit_id,
                              active=None if active is None else active - first_outfit,
                              progress=progress, extras=self.chef_extras)
         if self.hint_text and time.time() < self.hint_until:

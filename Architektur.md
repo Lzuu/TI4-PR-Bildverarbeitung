@@ -1078,7 +1078,9 @@ Kamera ─► main (Loop, States, Input)
 - **Outfit-Wahl direkt im Startmenü, Kulisse folgt dem Outfit (17.12.2026, #158).** Das
   eigene Outfit-Panel (#152, #156) und der Outfit-Kreis aus #157 entfallen. Rechts neben
   Start liegen vier Verweilkreise in einem 2×2-Block (`outfit_targets`, Reihenfolge wie
-  `outfits.CATALOG`), darunter ein kleiner Schalter „Koch-Extras“ (`extras_target`).
+  `outfits.CATALOG`), darunter ein kleiner Schalter „Koch-Extras“ (`extras_target`). Den
+  Schalter gibt es nur, solange der Koch gewählt ist; sonst ist er weder sichtbar noch ein
+  Verweilziel, damit keine unsichtbare Stelle im Menü etwas umschaltet.
   `menu_layout` hängt beide an `menu_targets` an, damit die `MENU_*`-Indizes gleich
   bleiben; `_menu_screen` wertet Treffer ab dem ersten Outfit-Kreis als Outfit-Wahl
   (`_menu_outfit_choice`) und bleibt im Menü. Mausklicks zählen nur auf diesen Kreisen.

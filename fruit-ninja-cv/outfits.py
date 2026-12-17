@@ -201,8 +201,8 @@ def draw_choices(frame,targets,extras_target,kind,*,active=None,progress=0,extra
     """The outfit circles and the Koch-Extras switch in the start menu (#158).
 
     ``targets`` holds one circle per outfit in ``CATALOG`` order; ``active`` is the index the
-    pen rests on (``len(targets)`` = the extras switch). Each circle previews the backdrop
-    that comes with the outfit and its head piece.
+    pen rests on (``len(targets)`` = the extras switch). ``extras_target`` is None while
+    the switch is hidden. Each circle previews the backdrop and head piece of its outfit.
     """
     s=config.SCALE
     x0,y0,_=targets[0]
@@ -234,6 +234,8 @@ def draw_choices(frame,targets,extras_target,kind,*,active=None,progress=0,extra
                   color=(170,170,170),center=True)
         if active==i:
             _ring(frame,x,y,r,progress)
+    if extras_target is None:
+        return
     x,y,r=extras_target
     cv2.circle(frame,(x,y),r,(70,165,240) if extras else (70,65,50),-1,cv2.LINE_AA)
     draw_text(frame,'+',(x,y+round(8*s)),scale=.7,center=True)

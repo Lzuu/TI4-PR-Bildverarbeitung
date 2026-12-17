@@ -50,6 +50,9 @@ def test_menu_choices_show_every_outfit_and_the_extras_switch(monkeypatch):
                          active=1,progress=.5,extras=False)
     assert all(spec.label in texts for spec in outfits.CATALOG.values())
     assert 'Koch-Extras: Aus' in texts
+    texts.clear()                                   # another outfit: no extras switch
+    outfits.draw_choices(frame,m.outfit_targets(w,h),None,'knight',extras=True)
+    assert not any(t.startswith('Koch-Extras') for t in texts)
 
 
 @pytest.mark.parametrize('kind',['chef','knight','astronaut','none'])
@@ -81,9 +84,11 @@ def test_backdrop_follows_the_outfit(monkeypatch,tmp_path,kind):
         assert np.array_equal(person,before)
 
 
-def test_menu_extras_switch_toggles_saves_and_stays_in_the_menu(monkeypatch,tmp_path):
+@pytest.mark.parametrize('kind',['chef','knight'])
+def test_menu_extras_switch_works_only_for_the_chef(monkeypatch,tmp_path,kind):
     import main as m
     from loop_harness import FakeCamera,green_frame,run_loop
+    cameras.save_outfit(tmp_path/'settings.json',kind)
     monkeypatch.setattr(m,'initial_state',lambda identifier:m.STATE_MENU)
     states=[]
     original=m.GameLoop._menu_screen
@@ -97,6 +102,10 @@ def test_menu_extras_switch_toggles_saves_and_stays_in_the_menu(monkeypatch,tmp_
             mouse(cv2.EVENT_LBUTTONDOWN,x,y,0,None)
     run_loop(monkeypatch,tmp_path,FakeCamera([green_frame()]),3,on_frame=click,
              BG_MODE='off',SUIT_ENABLED=False,SABER_ENABLED=False)
-    assert [s[0] for s in states]==[True,False,False]
     assert all(s[1]==m.STATE_MENU for s in states)
-    assert cameras.load_chef_extras(tmp_path/'settings.json') is False
+    if kind=='chef':
+        assert [s[0] for s in states]==[True,False,False]
+        assert cameras.load_chef_extras(tmp_path/'settings.json') is False
+    else:                                            # hidden switch: a click there does nothing
+        assert [s[0] for s in states]==[True,True,True]
+        assert cameras.load_chef_extras(tmp_path/'settings.json') is True

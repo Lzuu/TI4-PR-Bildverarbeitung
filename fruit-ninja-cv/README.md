@@ -22,8 +22,8 @@ Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
   zur Laufzeit. Start unverändert mit `python main.py`. Vorschau ohne Kamera:
   `python tools/preview_outfits.py`. [Aktuelle Bilder, Verfahren und Grenzen](../docs/chef-outfit-worlds/README.md).
 - **Koch-Extras und Comic-Kulissen:** Der Koch trägt eine hohe französische Mütze,
-  einen Schnauzer und eine kleine Ratte auf der Schulter. Der kleine Kreis
-  **Koch-Extras** unter den Outfits schaltet Schnauzer und Ratte ein oder aus
+  einen Schnauzer und eine kleine Ratte auf der Schulter. Ist der Koch gewählt,
+  erscheint unter den Outfits der kleine Kreis **Koch-Extras**; er schaltet Schnauzer und Ratte ein oder aus
   (gespeichert). Die Kulisse folgt dem Outfit: Küche, Burghof oder Raumstation;
   **Ohne Outfit** behält den bisherigen Weltraum. Ohne Freistellung (Greenscreen)
   bleibt das Kamerabild erhalten. Oben über dem Kopf Platz für die hohe Mütze lassen.
