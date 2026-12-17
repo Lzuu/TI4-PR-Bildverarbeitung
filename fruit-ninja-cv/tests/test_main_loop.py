@@ -930,20 +930,3 @@ def test_key_z_turns_the_greenscreen_zoom_off_and_on_again(monkeypatch, tmp_path
     assert 0 in zoomed and 1 in zoomed            # on by default
     assert 2 not in zoomed and 3 not in zoomed    # after the first z: off
     assert 4 in zoomed                            # after the second z: on again
-
-
-# -- steadier greenscreen edge ------------------------------------------------------------
-def test_a_one_frame_edge_flip_of_the_greenscreen_mask_is_not_composited(monkeypatch, tmp_path):
-    masks, original = [], m.background.composite_space
-
-    def recording(frame, mask, *a, **k):
-        masks.append(mask.copy())
-        return original(frame, mask, *a, **k)
-    monkeypatch.setattr(m.background, "composite_space", recording)
-    steady, blip = green_frame(), green_frame()
-    blip[100:, 400:420] = (128, 128, 128)          # the person is 20 px wider for one frame
-    run_loop(monkeypatch, tmp_path, FakeCamera([steady] * 3 + [blip] + [steady] * 2), 6,
-             BG_MODE="greenscreen", SUIT_ENABLED=False)
-    assert len(masks) == 6
-    assert np.array_equal(masks[3], masks[2])
-    assert np.array_equal(masks[4], masks[2])

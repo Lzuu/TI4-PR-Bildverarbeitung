@@ -187,37 +187,6 @@ def greenscreen_mask(frame, lower=None, upper=None, kernel_size=None, scale=1.0,
     return mask
 
 
-class MaskSmoother:
-    """Steadies the edge of a per-frame player mask (greenscreen flicker).
-
-    A single frame's threshold decision at the silhouette flips with camera noise
-    and auto exposure. A running average of the last frames feeds a two-sided
-    threshold: a pixel changes only after two consecutive frames agree on the
-    change, so one-frame flips never reach the picture. A real movement shows one
-    frame (about 33 ms) late at the edges. Pure; the caller resets it when the
-    camera or the geometry changes (a different shape resets it by itself).
-    """
-    ON, OFF = 170, 85                  # average 0..255; in between the old state stays
-
-    def __init__(self):
-        self.reset()
-
-    def reset(self):
-        self._average = None
-        self._out = None
-
-    def update(self, mask):
-        """Smoothed copy of the 0/255 ``mask``."""
-        if self._average is None or self._average.shape != mask.shape:
-            self._average = mask.copy()
-            self._out = mask.copy()
-            return mask.copy()
-        cv2.addWeighted(self._average, 0.5, mask, 0.5, 0, dst=self._average)
-        self._out[self._average >= self.ON] = 255
-        self._out[self._average <= self.OFF] = 0
-        return self._out.copy()
-
-
 def composite_space(frame, mask, space_img, feather=0.):
     """Show ``space_img`` wherever ``mask`` is 0, keep ``frame`` where it is set.
 

@@ -1120,16 +1120,6 @@ Kamera ─► main (Loop, States, Input)
   - *Geprüft* wird das Layout bei 960×540, 1280×720 und 1491×932: Kein Kreis überlappt
     einen anderen oder eine Beschriftung, alles bleibt im Bild (`test_menu.py`).
 
-- **Greenscreen-Maske zeitlich glätten (Flackern am Umriss).** Die Maske wird je
-  Frame neu per Schwelle entschieden; Kamerarauschen und Belichtungsregelung lassen
-  den Rand zappeln. `background.MaskSmoother` mittelt die letzten Masken und
-  entscheidet mit zwei Schwellen (an ab 170, aus ab 85 von 255): ein Pixel wechselt
-  erst, wenn zwei Frames hintereinander den Wechsel zeigen. Einzelne Ausreißer
-  erreichen das Bild nicht; echte Bewegung erscheint am Rand um einen Frame
-  (etwa 33 ms) verzögert. Gilt nur für den Greenscreen-Modus; `GameLoop` setzt den
-  Glätter bei neuer Kamera, neuer Geometrie (`mode_session`) oder Bildgröße zurück.
-  Keine neue Abhängigkeit. Eine Live-Abnahme mit echter Kamera steht aus.
-
 ## Qualitätssicherung
 - **Tests:** `fruit-ninja-cv/tests/` (pytest), laufen ohne Kamera/GUI.
 - **Logging:** `logs/fruit-ninja.log` (rotierend), Konsole zeigt nur Warnungen/Fehler.

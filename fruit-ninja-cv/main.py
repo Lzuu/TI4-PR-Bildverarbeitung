@@ -689,8 +689,6 @@ class GameLoop:
         self.yolo = ((AsyncSegmenter(worker) if worker else yolo_seg.LazySegmenter())
                      if config.YOLO_ENABLED else None)
         self.mode_session = 0            # +1 on every background mode change (YOLO cache source)
-        self.mask_smoother = background.MaskSmoother()   # steadies the greenscreen edge
-        self.mask_source = None          # (camera, mode_session, shape) the smoother belongs to
 
         self.last_frame_t = time.monotonic()
 
@@ -864,12 +862,6 @@ class GameLoop:
         mask = None
         if self.bg_mode == background.MODE_GREENSCREEN:
             mask = background.greenscreen_mask(f.clean, scale=config.GREEN_SCALE)
-            source = (self.cap.index, self.mode_session, f.clean.shape)
-            if source != self.mask_source:       # new camera or geometry: no old edge
-                self.mask_smoother.reset()
-                self.mask_source = source
-            if mask is not None:
-                mask = self.mask_smoother.update(mask)
         elif self.bg_mode == background.MODE_YOLO and self.yolo is not None:
             self.yolo.request()                       # first use: start loading
             segmenter = self.yolo if self.worker else self.yolo.get()
