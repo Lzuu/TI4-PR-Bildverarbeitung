@@ -85,6 +85,7 @@ SUIT_SIZE_TAU = 0.15             # Seconds, smoothing of suit size and waist wid
 SUIT_ARM_BEHIND_ABOVE = 0.12     # An arm goes behind the torso above this depth (x suit width) ...
 SUIT_ARM_FRONT_BELOW = 0.04      # ... and comes back in front only below this one (#102)
 FACE_DETECT_EVERY = 3            # Suit face detection every Nth frame, even without eyes/head (#115)
+HEAD_OCCLUSION_HOLD = 1.0        # Hand or pen in front of the face: the helmet stays put this long (s, #163)
 POSE_ENABLED = True             # OpenCV Zoo BlazePose ONNX, no extra Python dependency
 ASYNC_INFERENCE = True          # Single latest-only worker; False for comparison runs
 INFERENCE_CV_THREADS = 4        # Process-wide cap, set before worker startup (#56)
