@@ -1,93 +1,17 @@
-"""Tests for the start-menu layout and the mouse colour-swatch hit test."""
+"""Tests for the start-menu layout."""
 
 import cv2
 import numpy as np
 import pytest
 
-import background
 import config
 import main as m
-
-
-def _overlap(a, b):
-    ax, ay, aw, ah = a
-    bx, by, bw, bh = b
-    return ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah
-
-
-def test_click_inside_swatch_is_a_hit():
-    swatches = m.color_swatches(config.WIDTH, config.HEIGHT)
-    for cx, cy, r in swatches:
-        assert m._hit((cx, cy), (cx, cy, r))            # centre hits
-        assert not m._hit((cx + r + 50, cy), (cx, cy, r))  # far away misses
-
-
-def test_one_swatch_per_colour_without_overlap_and_centred():
-    from colors import COLORS
-    w, h = config.WIDTH, config.HEIGHT
-    swatches = m.color_swatches(w, h)
-    assert len(swatches) == len(COLORS) == 4
-    for (ax, ay, ar), (bx, by, br) in zip(swatches, swatches[1:]):
-        assert bx - ax > ar + br                         # gap between neighbours
-    assert abs((swatches[0][0] + swatches[-1][0]) / 2 - w / 2) <= 1
 
 
 def test_start_target_is_above_quit_target():
     start = m.menu_start_target(config.WIDTH, config.HEIGHT)
     quit_t = m.quit_target(config.WIDTH, config.HEIGHT)
     assert start[1] < quit_t[1]        # Start sits above Quit, no overlap
-
-
-def test_background_button_does_not_overlap_other_buttons():
-    w, h = config.WIDTH, config.HEIGHT
-    assert not _overlap(m.background_button(w, h), m.settings_button(w, h))
-    assert not _overlap(m.background_button(w, h), m.camera_button(w, h))
-
-
-def test_click_on_background_button_cycles_mode():
-    w, h = config.WIDTH, config.HEIGHT
-    x, y, bw, bh = m.background_button(w, h)
-    start = background.MODES[0]
-    assert m.handle_background_click((x + 5, y + 5), start, w, h) == background.next_mode(start)
-
-
-def test_click_outside_background_button_keeps_mode():
-    w, h = config.WIDTH, config.HEIGHT
-    assert m.handle_background_click((-50, -50), background.MODE_NORMAL, w, h) == background.MODE_NORMAL
-
-
-def test_suit_button_sits_directly_above_the_background_button():
-    w, h = config.WIDTH, config.HEIGHT
-    sx, sy, sw, sh = m.suit_button(w, h)
-    bx, by, bw, bh = m.background_button(w, h)
-    assert sx == bx and sy + sh <= by                    # same column, above
-    for other in (m.background_button(w, h), m.settings_button(w, h), m.camera_button(w, h)):
-        assert not _overlap(m.suit_button(w, h), other)
-
-
-def test_click_on_suit_button_toggles_only_inside_it():
-    w, h = config.WIDTH, config.HEIGHT
-    x, y, bw, bh = m.suit_button(w, h)
-    assert m.handle_suit_click((x + 5, y + 5), True, w, h) is False
-    assert m.handle_suit_click((x + 5, y + 5), False, w, h) is True
-    assert m.handle_suit_click((-50, -50), True, w, h) is True
-
-
-# -- CR-04 (#41): green pen and greenscreen are an incompatible choice -------
-import background
-from colors import GELB, GRUEN, PINK
-
-
-def test_green_pen_is_blocked_only_in_greenscreen_mode():
-    assert not m.pen_allowed(GRUEN, background.MODE_GREENSCREEN)
-    for mode in (background.MODE_NORMAL, background.MODE_YOLO, background.MODE_OFF):
-        assert m.pen_allowed(GRUEN, mode)
-
-
-def test_switching_to_greenscreen_replaces_a_green_pen():
-    assert m.pen_for_mode(GRUEN, background.MODE_GREENSCREEN) is PINK
-    assert m.pen_for_mode(GELB, background.MODE_GREENSCREEN) is GELB
-    assert m.pen_for_mode(GRUEN, background.MODE_NORMAL) is GRUEN
 
 
 # -- Challenge mode in the start menu (#33) -----------------------------------
@@ -134,8 +58,7 @@ def test_menu_draws_with_the_challenge_circle():
     frame = np.zeros((h, w, 3), np.uint8)
     from colors import PINK
     m.draw_menu(frame, m.menu_start_target(w, h), m.quit_target(w, h),
-                m.settings_button(w, h), m.color_swatches(w, h), PINK, False,
-                m.MENU_CHALLENGE, 0.5, None, m.player_target(w, h), "Leon",
+                PINK, m.MENU_CHALLENGE, 0.5, None, m.player_target(w, h), "Leon",
                 challenge_t=m.challenge_target(w, h))
     assert frame.any()
 
@@ -162,19 +85,13 @@ def test_difficulty_screen_explains_the_swipe(monkeypatch):
 
 
 
-def test_zoom_button_sits_above_the_camera_button():
-    w, h = config.WIDTH, config.HEIGHT
-    zx, zy, zw, zh = m.zoom_button(w, h)
-    cx, cy, cw, ch = m.camera_button(w, h)
-    assert zx == cx and zy + zh <= cy
-    for other in (m.camera_button(w, h), m.background_button(w, h), m.suit_button(w, h),
-                  m.settings_button(w, h)):
-        assert not _overlap(m.zoom_button(w, h), other)
+# -- #153: key k cycles through the cameras found at startup --------------------------
+def test_next_camera_cycles_through_the_found_cameras():
+    assert m.next_camera([0, 1, 2], 1) == 2
+    assert m.next_camera([0, 1, 2], 2) == 0          # wraps around
+    assert m.next_camera([0, 2], 5) == 0             # unknown current: the first one
 
 
-def test_zoom_click_left_half_smaller_right_half_bigger():
-    w, h = config.WIDTH, config.HEIGHT
-    x, y, bw, bh = m.zoom_button(w, h)
-    assert m.handle_zoom_click((x + 5, y + 5), 1.0, w, h) < 1.0
-    assert m.handle_zoom_click((x + bw - 5, y + 5), 1.0, w, h) > 1.0
-    assert m.handle_zoom_click((-50, -50), 1.0, w, h) == 1.0
+def test_next_camera_without_a_second_camera_is_none():
+    assert m.next_camera([1], 1) is None
+    assert m.next_camera([], 0) is None

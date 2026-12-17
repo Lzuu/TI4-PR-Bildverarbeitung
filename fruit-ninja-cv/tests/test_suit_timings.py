@@ -81,7 +81,7 @@ def test_real_loop_logs_and_exports_detailed_suit_times(monkeypatch,tmp_path,cap
     caplog.set_level(logging.INFO)
     path=tmp_path/'perf.csv'
     run_loop(monkeypatch,tmp_path,FakeCamera([green_frame()]),3,
-             identifier=CountingIdentifier(),BG_MODE='greenscreen',SUIT_ENABLED=True,
+             identifier=CountingIdentifier(),BG_MODE='greenscreen',SUIT_ENABLED=True,SUIT_HELMET_ONLY=False,
              PERF_LOG_INTERVAL=0.,PERF_CSV=str(path))
     lines=[r.getMessage() for r in caplog.records if r.getMessage().startswith('Perf ')]
     for name in SUBSTAGES:assert any(name in line for line in lines)

@@ -32,8 +32,7 @@ SCALE = 1.0               # = HEIGHT / REF_HEIGHT, set at runtime
 ASPECT = 16 / 10          # macOS only; Windows uses the screen's own aspect (CR-08)
 MAX_CANVAS_HEIGHT = 540   # Windows: cap the render height; the suit costs ~ the pixel count (#97, was 720)
 FULLSCREEN = True         # Open the window in fullscreen
-ZOOM_STEPS = (0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.25, 1.5, 2.0)   # Zoom tile (#144): < 1 player smaller
-ZOOM_DEFAULT = 1.0
+ZOOM_GREEN_AUTO = True           # Greenscreen zoom (#144) at start; key z turns it off/on (#153)
 ZOOM_GREEN_COLUMN = 0.3          # Greenscreen zoom (#144): a column with this share of green is screen
 ZOOM_GREEN_MIN_WIDTH = 0.2       # The screen must be at least this share of the picture wide
 ZOOM_GREEN_INTERVAL = 1.0        # Seconds between measurements (never during play)
@@ -62,8 +61,9 @@ TRACK_SCALE = 0.5                # Tracking runs on a frame scaled by this (1.0 
 # A reference frame of the *empty* background is captured once (press 'b', or
 # the startup countdown). Each live frame is diffed against it to segment the
 # player; the rest is replaced by assets/space.png (generated if missing).
-BG_ENABLED = True                # Master switch; the menu "Aus" mode disables it per run
-BG_MODE = "normal"               # Default mode: "greenscreen" | "normal" (absdiff) | "off"
+BG_ENABLED = True                # Master switch; mode "off" disables it per run
+BG_MODE = "greenscreen"          # Fixed mode, no menu choice (#153): "greenscreen" | "normal"
+                                 # (absdiff) | "yolo" | "off"
 BG_DIFF_THRESHOLD = 30           # Per-pixel grey diff above which a pixel is "player"
 BG_MORPH_KERNEL = 5              # Open/close kernel to clean the foreground mask
 BG_MIN_BLOB_FRAC = 0.003         # Drop foreground blobs smaller than this frame fraction
@@ -76,6 +76,8 @@ GREEN_UPPER_HSV = (95, 255, 255)
 GREEN_DOMINANCE = 18             # G must beat max(B, R) by this to count as backdrop
 GREEN_SCALE = 0.5                # Greenscreen on a scaled frame: 12.5 -> 4.3 ms at 1080x720, 0.1 % edge pixels differ (#42)
 SUIT_ENABLED = True              # Dress the cut-out player in a space suit (suit.py)
+SUIT_HELMET_ONLY = True          # Fixed, no menu choice (#153): only the helmet, not the full suit
+PEN_COLOR = "Weiss"              # Fixed pen colour by name (colors.py), no menu choice (#153)
 SUIT_STYLE = "fabric"            # "fabric": suit cloth painted on the player mask, only torso and
                                  # helmet follow the pose; "rig": limb sprites on the joints (#121)
 SUIT_FACE_DETECT_WIDTH = 320     # Face detection for placing the suit runs at this width
