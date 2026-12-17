@@ -91,13 +91,13 @@ Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
   Grafik, greift die bisherige Darstellung. Vorschau ohne Kamera:
   `python tools/preview_comic_art.py` (Bilder unter `docs/comic-art-84/`).
 - 🎯 **Farb-Tracking** mit festen Bereichen (keine Kalibrierung nötig).
-- 🏠 **Startmenü:** standardmäßig **Pink** aktiv (nur Pink wird getrackt). Spiel per
-  Stift (**Dwell**) starten; Quit ebenfalls per Stift.
+- 🏠 **Startmenü:** Spiel per Stift (**Dwell**) starten; Quit ebenfalls per Stift.
+  Stiftfarbe (Weiß), Hintergrund (Greenscreen) und Anzug (nur Helm) sind fest in
+  `config.py` eingestellt, das Menü hat dafür keine Kacheln mehr (#153).
 - 🖥️ **Fullscreen & responsive:** startet im Vollbild; Layout **und Physik**
   skalieren mit der Bildschirmauflösung (kein grauer Rand).
-- 🖱️ **Stiftfarbe als Einstellung:** hinter einem **„Stiftfarbe"-Button** im Menü —
-  erst per **Maus-Klick** öffnen, dann Farbe (Pink/Gelb/Grün/Weiß) wählen. Nur nötig,
-  wenn man die Farbe wirklich ändern will.
+- ⌨️ **Kamera und Zoom per Taste:** `k` wechselt zur nächsten gefundenen Kamera
+  (wird gespeichert), `z` schaltet den Greenscreen-Zoom an und aus (Start: an).
 - ⚪ **Weiße Kugel als Spitze:** bei „Weiß“ zählt nur ein runder Fleck in Kugelgröße;
   Wand, Shirt oder Lampe werden nicht erkannt.
 - 🔵 **Blaues Band am Stift (optional):** dort endet die Lichtschwertklinge, der Griff
@@ -177,8 +177,8 @@ wirkungslose Schalter `--suit-diagnostics` wurde entfernt. Ohne Bildschirmausgab
 `python tools/benchmark_suit_stages.py` erzeugt eine reproduzierbare Aufschlüsselung
 unter `docs/suit-timings-62/` (ohne Webcam oder Modelle).
 
-Im Menü `Hintergrund: YOLO` für Freistellung ohne Greenscreen wählen.
-`Normal` benötigt weiterhin mit Taste `b` eine leere Hintergrundreferenz;
+Der Hintergrundmodus steht fest in `config.BG_MODE` (Standard `greenscreen`, #153);
+`yolo` stellt ohne Greenscreen frei. `Normal` benötigt weiterhin mit Taste `b` eine leere Hintergrundreferenz;
 `Greenscreen` nutzt die grüne Wand. Bei `Aus` gibt es wie bisher keinen Anzug.
 Ein möglichst frontal sichtbarer Oberkörper und gute Beleuchtung helfen der Pose.
 
@@ -193,7 +193,7 @@ Verdeckte Teile werden ausgeblendet, ein längerer Trackingverlust zeigt das
 Original. Live-Abnahme mit echten schnellen Bewegungen bleibt erforderlich.
 [Technik, Vorschauen, Messwerte und Prüfliste](../docs/astronaut-suit.md).
 
-**Hintergrund-Modi** (Button „Hintergrund" im Menü, links über „Stiftfarbe"):
+**Hintergrund-Modi** (`config.BG_MODE`, keine Menüauswahl):
 `Greenscreen` (Chroma-Key), `Normal` (Referenz per Taste `b`), **`YOLO`** und `Aus`.
 Im **`YOLO`-Modus** erkennt eine YOLOv8-seg-Personensegmentierung (ONNX über `cv2.dnn`,
 kein `torch`) den Körper – das stellt den Spieler **ohne Greenscreen und ohne Referenz**
@@ -239,10 +239,8 @@ Kamera: Standard `CAMERA_INDEX = 1` (MacBook FaceTime HD). Andere Kamera in
 `config.py` einstellen (z. B. 0 = iPhone/Continuity).
 
 ## Ablauf & Steuerung
-1. **Startmenü (Vollbild):** Pink ist standardmäßig aktiv. **Start** auswählen,
+1. **Startmenü (Vollbild):** Gespielt wird mit der weißen Kugel. **Start** auswählen,
    indem du den Stift **3 Sekunden** in den Start-Kreis hältst (Ladering bestätigt).
-   Andere Stiftfarbe nur bei Bedarf: unten links auf **„Stiftfarbe"** klicken
-   (Maus) → Farb-Kachel wählen.
 2. **Schwierigkeit wählen:** Stift **3 Sekunden** in den gewünschten Kreis
    (Einfach/Mittel/Schwer) halten.
 2a. **Challenge statt Spiel:** im Startmenü den **Challenge**-Kreis (links) statt „Start"
@@ -290,8 +288,8 @@ Beispiel `Cut ok: direction=right speed=2.10 deviation=8`.
 |---|---|---:|---:|---:|
 | (noch nicht durchgeführt) | | | | |
 
-> Alle In-Game-Auswahlen laufen über den Stift (Dwell). Nur die **Stiftfarbe** im
-> Startmenü wird per **Maus** gesetzt. Tastatur-Fallback: `q` Beenden, `d` Maske,
+> Alle In-Game-Auswahlen laufen über den Stift (Dwell), die Outfit-Kachel auch per Maus.
+> Tasten: `q` Beenden, `d` Debug-Fenster, `k` nächste Kamera, `z` Greenscreen-Zoom,
 > `p` Frame-Zeiten (FPS, Median/P95 je Stufe) im Bild ein-/ausblenden. Dieselben
 > Werte stehen alle 10 s in `logs/fruit-ninja.log` und in `logs/perf.csv`.
 

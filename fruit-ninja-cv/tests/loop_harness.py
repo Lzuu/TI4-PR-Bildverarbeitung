@@ -71,7 +71,8 @@ class _FrameClock:
 
 
 def run_loop(monkeypatch, tmp_path, camera, frames_to_run, keys=None, on_frame=None,
-             identifier=None, yolo_start=None, frame_interval=None, **cfg):
+             identifier=None, yolo_start=None, frame_interval=None, camera_indices=None,
+             **cfg):
     """Run ``_run_game_loop`` for ``frames_to_run`` frames, then quit.
 
     ``keys``: {frame_number: keycode}; ``on_frame(n, mouse_cb)`` runs before each
@@ -81,6 +82,8 @@ def run_loop(monkeypatch, tmp_path, camera, frames_to_run, keys=None, on_frame=N
     ``frame_interval``: seconds between frames as the loop sees them; by default
     the real clock is used. Set it when a test depends on speeds (pen movement per
     second), which a fast machine would otherwise inflate.
+    ``camera_indices``: the cameras found at startup (default: only ``camera``).
+    The pen is pink here (``with_pen`` draws pink) unless ``PEN_COLOR`` is given.
     """
     clock = None
     if frame_interval is not None:
@@ -89,7 +92,7 @@ def run_loop(monkeypatch, tmp_path, camera, frames_to_run, keys=None, on_frame=N
     settings = dict(SETTINGS_FILE=str(tmp_path / "settings.json"),
                     HIGHSCORE_FILE=str(tmp_path / "hs.json"),
                     YOLO_ENABLED=False, POSE_ENABLED=False, ASYNC_INFERENCE=False, MIRROR=False, FULLSCREEN=False,
-                    PERF_CSV=None)
+                    PERF_CSV=None, PEN_COLOR="Pink")
     settings.update(cfg)
     for name, value in settings.items():
         monkeypatch.setattr(config, name, value)
@@ -113,7 +116,8 @@ def run_loop(monkeypatch, tmp_path, camera, frames_to_run, keys=None, on_frame=N
     monkeypatch.setattr(cv2, "destroyWindow", lambda *a: None)
     monkeypatch.setattr(cv2, "setMouseCallback", lambda name, cb: state.__setitem__("mouse", cb))
     monkeypatch.setattr(cv2, "waitKey", wait_key)
-    previews = {camera.index: np.zeros((108, 192, 3), np.uint8)}
+    previews = {i: np.zeros((108, 192, 3), np.uint8)
+                for i in (camera_indices or [camera.index])}
     m._run_game_loop(camera, NullSound(), previews, identifier)
     return state["n"]
 
