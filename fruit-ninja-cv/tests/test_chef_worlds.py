@@ -85,8 +85,8 @@ def test_real_menu_toggles_options_saves_and_closes(monkeypatch,tmp_path):
     monkeypatch.setattr(m.GameLoop,'_outfit_screen',record)
     def click(n,mouse):
         if n==1:
-            x,y,w,h=outfits.button(m.config.WIDTH,m.config.HEIGHT)
-            mouse(cv2.EVENT_LBUTTONDOWN,x+w//2,y+h//2,0,None)
+            x,y,_=m.outfit_target(m.config.WIDTH,m.config.HEIGHT)
+            mouse(cv2.EVENT_LBUTTONDOWN,x,y,0,None)
         elif n in (2,3,4):
             x,y,_=outfits.targets(m.config.WIDTH,m.config.HEIGHT)[{2:5,3:6,4:4}[n]]
             mouse(cv2.EVENT_LBUTTONDOWN,x,y,0,None)

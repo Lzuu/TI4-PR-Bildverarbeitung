@@ -288,7 +288,7 @@ Beispiel `Cut ok: direction=right speed=2.10 deviation=8`.
 |---|---|---:|---:|---:|
 | (noch nicht durchgeführt) | | | | |
 
-> Alle In-Game-Auswahlen laufen über den Stift (Dwell), die Outfit-Kachel auch per Maus.
+> Alle In-Game-Auswahlen laufen über den Stift (Dwell), auch der Outfit-Kreis unten rechts.
 > Tasten: `q` Beenden, `d` Debug-Fenster, `k` nächste Kamera, `z` Greenscreen-Zoom,
 > `p` Frame-Zeiten (FPS, Median/P95 je Stufe) im Bild ein-/ausblenden. Dieselben
 > Werte stehen alle 10 s in `logs/fruit-ninja.log` und in `logs/perf.csv`.
