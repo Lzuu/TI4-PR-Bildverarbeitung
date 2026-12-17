@@ -10,12 +10,12 @@ Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
 
 ## Features
 - **Comic-Outfits:** Im Startmenü rechts neben **Start** liegen vier Kreise:
-  **Astronaut + Lichtschwert**, **Ritterhelm + Schwert**, **Kochmütze + Kochlöffel**
+  **Astronaut + Lichtschwert**, **Ritterhelm + Schwert**, **Kochmütze + Küchenmesser**
   und **Ohne Outfit**. Den Stift in einen Kreis halten (wie bei Start) oder ihn
   anklicken; die Wahl gilt sofort, wird gespeichert und bleibt über Runden aktiv.
   Ritter/Koch nutzen echte Kleidung und neue Comic-Kopfbedeckungen; der bestehende
-  Astronaut bleibt erhalten. Der Anzugkörper-Schalter wird nur beim Astronauten
-  angezeigt. Grafikwahl ändert keine Punkte, Schnittgeste oder Trefferreichweite;
+  Astronaut bleibt erhalten; Nur-Helm/Vollanzug steht in `config.SUIT_HELMET_ONLY`.
+  Grafikwahl ändert keine Punkte, Schnittgeste oder Trefferreichweite;
   weiterhin mit der erkannten Stiftspitze schneiden. Kopf im Bild halten und
   für Ritterkamm/Kochmütze etwas Platz über dem Kopf lassen.
   Die neuen PNGs werden lokal geladen, keine zusätzliche Installation/Generierung
@@ -23,10 +23,17 @@ Entwickelt **inkrementell-iterativ** und **test-case-basiert**.
   `python tools/preview_outfits.py`. [Aktuelle Bilder, Verfahren und Grenzen](../docs/chef-outfit-worlds/README.md).
 - **Koch-Extras und Comic-Kulissen:** Der Koch trägt eine hohe französische Mütze,
   einen Schnauzer und eine kleine Ratte auf der Schulter. Ist der Koch gewählt,
-  erscheint unter den Outfits der kleine Kreis **Koch-Extras**; er schaltet Schnauzer und Ratte ein oder aus
-  (gespeichert). Die Kulisse folgt dem Outfit: Küche, Burghof oder Raumstation;
-  **Ohne Outfit** behält den bisherigen Weltraum. Ohne Freistellung (Greenscreen)
-  bleibt das Kamerabild erhalten. Oben über dem Kopf Platz für die hohe Mütze lassen.
+  erscheint unter den Outfits der kleine Kreis **Koch-Extras**; er schaltet Schnauzer
+  und Ratte ein oder aus (gespeichert). Die Kulisse folgt dem Outfit: Küche, Burghof
+  oder Raumstation; **Ohne Outfit** behält den bisherigen Weltraum.
+  Für Kulissen im Livebild muss die vorhandene Freistellung aktiv sein:
+  `config.BG_MODE` auf `greenscreen` (Standard) oder `yolo` setzen, alternativ
+  im Normalmodus mit Taste `b` ein leeres Referenzbild aufnehmen. Ohne Maske
+  bleibt das Kamerabild erhalten. Die neu generierte Mütze ist kompakter und
+  etwas breiter. Der Ritterhelm hat einen heruntergelassenen Gesichtsschutz:
+  Nur die echten Augen sind durch einen transparenten Sehschlitz sichtbar.
+  Größe folgt dem Gesicht, der Schlitz folgt gültigen Pose-Augenpunkten oder einer
+  Schätzung aus dem Gesichtsrechteck. Oben Platz für Mütze/Helmkamm lassen.
 - **Einheitliche Sprite-Anzugteile (#109):** Bei `SUIT_STYLE="rig"` verwenden
   Ärmel, Handschuhe, Beine und Stiefel ein gemeinsames Körpermaß. Manschetten
   werden aus den tatsächlichen Materialbreiten passend zum Nachbarteil berechnet;

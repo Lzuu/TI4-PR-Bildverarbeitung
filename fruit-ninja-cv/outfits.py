@@ -26,8 +26,8 @@ class Outfit:
 
 CATALOG = {
     'astronaut': Outfit('Astronaut',color=(255,220,80)),
-    'knight': Outfit('Ritter','knight-helmet','knight-sword',(60,210,255)),
-    'chef': Outfit('Koch','chef-hat-tall','chef-spoon',(70,165,240)),
+    'knight': Outfit('Ritter','knight-helmet-visor','knight-sword',(60,210,255)),
+    'chef': Outfit('Koch','chef-hat-balanced','chef-knife',(70,165,240)),
     'none': Outfit('Ohne Outfit',color=(220,220,220)),
 }
 
@@ -65,8 +65,8 @@ def asset_meta(name):
     if sprite is None:
         return None
     h,w = sprite.image.shape[:2]
-    return {key:np.asarray(value,np.float32)*(w,h) if key in ('tip','grip','opening_center')
-            else np.asarray(value,np.float32)*(w,h) if key == 'opening_size'
+    return {key:np.asarray(value,np.float32)*(w,h)
+            if key in ('tip','grip','opening_center','band_anchor','opening_size','eye_center','eye_size','fit_size')
             else float(value)*w if key == 'reference_width' else value
             for key,value in data.items()}
 
@@ -122,26 +122,36 @@ class OutfitRenderer:
         if meta is None:
             self.missing = True
             return
-        if kind == 'knight':
-            center = meta['opening_center']
-            sx,sy = w*1.12/meta['opening_size'][0],h*1.10/meta['opening_size'][1]
-            target = np.array((x+w/2,y+h*.51))
-            # Original camera pixels under the aperture, never a stored face image.
-            mask = np.zeros(frame.shape[:2],np.uint8)
-            cv2.ellipse(mask,(round(x+w/2),round(y+h*.5)),
-                        (max(1,round(w*.55)),max(1,round(h*.55))),angle,0,360,255,-1)
-            cv2.copyTo(original,mask,frame)
-        else:
-            # Toque headband sits just above the forehead; the face is not painted.
-            center = np.array((sprite.image.shape[1]/2,sprite.image.shape[0]*.96))
-            sx = w*1.65/(sprite.bounds[2])
-            sy = sx
-            sy = min(sy,h*1.8/max(1,sprite.bounds[3]))
-            target = np.array((x+w/2,y+h*.10))
         radians = np.radians(angle)
         rotation = np.float32([[np.cos(radians),-np.sin(radians)],[np.sin(radians),np.cos(radians)]])
+        if kind == 'knight':
+            center = meta['eye_center']
+            # Shell size follows the face; the narrow slit only defines its anchor.
+            sx,sy = w/meta['fit_size'][0],h/meta['fit_size'][1]
+            target = np.array((x+w/2,y+h*.51))+rotation@np.array((0,-h*.13))
+            if pose is not None and all(pose.valid(i) for i in (2,5)):
+                eyes=pose.points[[2,5],:2]
+                ex,ey=eyes.mean(axis=0)
+                if x<ex<x+w and y<ey<y+h*.7 and 3<=np.linalg.norm(eyes[1]-eyes[0])<=w*1.2:
+                    target=np.array((ex,ey))
+            if sprite.opening8 is None:
+                sprite.opening8=np.zeros(sprite.image.shape[:2],np.uint8)
+                ox,oy=np.rint(center-meta['eye_size']/2).astype(int)
+                ow,oh=np.rint(meta['eye_size']).astype(int)
+                roi=sprite.image[oy:oy+oh,ox:ox+ow,3]
+                sprite.opening8[oy:oy+oh,ox:ox+ow]=(roi<128).astype(np.uint8)*255
+        else:
+            # Toque headband sits just above the forehead; the face is not painted.
+            center = meta['band_anchor']
+            sx = w*1.76/max(1,sprite.bounds[2])
+            sy = min(sx,h*1.30/max(1,sprite.bounds[3]))
+            target = np.array((x+w/2,y+h*.10))
         linear = rotation@np.diag((sx,sy))
         matrix = np.column_stack((linear,target-linear@center)).astype(np.float32)
+        if kind == 'knight':
+            # Restore only current eyes through the authored transparent slit.
+            mask=cv2.warpAffine(sprite.opening8,matrix,(frame.shape[1],frame.shape[0]),flags=cv2.INTER_NEAREST)
+            cv2.copyTo(original,mask,frame)
         alpha_over(frame,sprite,matrix)
         if kind == 'chef' and extras:
             self._chef_extras(frame,pose,(x,y,w,h),rotation)
@@ -190,7 +200,7 @@ class OutfitRenderer:
         return True
 
 
-WEAPON_LABELS = {'astronaut':'Lichtschwert','knight':'Schwert','chef':'Kochloeffel','none':'Stift'}
+WEAPON_LABELS = {'astronaut':'Lichtschwert','knight':'Schwert','chef':'Kuechenmesser','none':'Stift'}
 
 
 def _ring(frame,x,y,r,progress):

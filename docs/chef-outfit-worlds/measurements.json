@@ -9,16 +9,16 @@
     {
       "stage": "knight",
       "iterations": 100,
-      "median_ms": 1.608,
-      "p95_ms": 2.08,
-      "mean_ms": 1.608
+      "median_ms": 3.161,
+      "p95_ms": 4.333,
+      "mean_ms": 3.307
     },
     {
       "stage": "chef",
       "iterations": 100,
-      "median_ms": 1.655,
-      "p95_ms": 1.986,
-      "mean_ms": 1.679
+      "median_ms": 2.13,
+      "p95_ms": 2.694,
+      "mean_ms": 2.144
     }
   ],
   "limits": "Synthetic geometry / warm render only, not live FPS."
