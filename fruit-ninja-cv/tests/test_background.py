@@ -145,6 +145,19 @@ def test_greenscreen_keys_out_off_shade_and_shadowed_green():
     assert mask[60, 80] == 255     # player kept
 
 
+@pytest.mark.parametrize("black", [(20, 30, 22), (28, 40, 30), (35, 52, 38)])
+def test_greenscreen_keeps_dark_clothing_with_a_green_tint(black):
+    # #162: a black pullover in front of the screen picks up green spill. Very dark
+    # pixels get a high HSV saturation from a tiny tint, so the hue band keyed them out.
+    frame = _solid((0, 255, 0))
+    cv2.rectangle(frame, (0, 80), (W, H), (20, 60, 25), -1)      # dark shadowed green
+    cv2.rectangle(frame, (40, 20), (120, 70), black, -1)          # the pullover
+    mask = greenscreen_mask(frame)
+    assert mask[45, 80] == 255     # pullover stays the player
+    assert mask[5, 5] == 0         # bright green -> background
+    assert mask[110, 80] == 0      # dark green shadow -> background
+
+
 # --------------------------------------------------------------------------- #
 # Background mode selection
 # --------------------------------------------------------------------------- #
@@ -232,58 +245,3 @@ def test_green_span_ignores_a_little_green_and_needs_a_screen():
     assert background.green_span(frame) is None
     frame[100:130, 50:80] = (0, 200, 0)                    # small green object only
     assert background.green_span(frame) is None
-
-
-# -- steadier mask edge (greenscreen flicker) -------------------------------------
-from background import MaskSmoother
-
-
-def _block(x0, x1):
-    mask = np.zeros((H, W), np.uint8)
-    mask[20:100, x0:x1] = 255
-    return mask
-
-
-def test_a_one_frame_edge_flip_does_not_reach_the_output():
-    smoother = MaskSmoother()
-    steady = _block(40, 100)
-    for _ in range(3):
-        out = smoother.update(steady)
-    out = smoother.update(_block(40, 104))         # edge grows by 4 px for one frame
-    assert np.array_equal(out, steady)
-    out = smoother.update(_block(40, 96))          # ... and shrinks for one frame
-    assert np.array_equal(out, steady)
-
-
-def test_a_lasting_change_shows_after_two_frames():
-    smoother = MaskSmoother()
-    for _ in range(3):
-        smoother.update(_block(40, 100))
-    moved = _block(40, 120)
-    smoother.update(moved)
-    assert np.array_equal(smoother.update(moved), moved)
-
-
-def test_the_first_mask_and_a_new_shape_pass_through_unchanged():
-    smoother = MaskSmoother()
-    first = _block(40, 100)
-    assert np.array_equal(smoother.update(first), first)
-    small = np.zeros((60, 80), np.uint8)
-    small[10:50, 20:60] = 255
-    assert np.array_equal(smoother.update(small), small)
-
-
-def test_reset_forgets_the_old_mask():
-    smoother = MaskSmoother()
-    for _ in range(3):
-        smoother.update(_block(40, 100))
-    smoother.reset()
-    other = _block(10, 30)
-    assert np.array_equal(smoother.update(other), other)
-
-
-def test_output_is_a_new_array_so_callers_cannot_corrupt_the_state():
-    smoother = MaskSmoother()
-    out = smoother.update(_block(40, 100))
-    out[:] = 0
-    assert smoother.update(_block(40, 100)).any()

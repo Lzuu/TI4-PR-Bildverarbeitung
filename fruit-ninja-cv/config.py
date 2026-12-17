@@ -71,7 +71,7 @@ BG_COUNTDOWN_SECONDS = 3.0       # "Step out of frame" countdown before capturin
 # Green-screen chroma key. Two detectors are OR-ed so uneven lighting never
 # leaves green showing: a generous HSV range AND a lighting-invariant
 # "green-dominance" test (green channel exceeds both others by a margin).
-GREEN_LOWER_HSV = (30, 35, 25)   # OpenCV HSV: H 0-179, S/V 0-255
+GREEN_LOWER_HSV = (30, 35, 60)   # OpenCV HSV: H 0-179, S/V 0-255; V >= 60: darker pixels only by dominance (#162)
 GREEN_UPPER_HSV = (95, 255, 255)
 GREEN_DOMINANCE = 18             # G must beat max(B, R) by this to count as backdrop
 GREEN_SCALE = 0.5                # Greenscreen on a scaled frame: 12.5 -> 4.3 ms at 1080x720, 0.1 % edge pixels differ (#42)
