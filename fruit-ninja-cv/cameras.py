@@ -265,25 +265,6 @@ def save_camera_index(path, index):
     _update_setting(path, "camera_index", index)
 
 
-def load_background_mode(path=config.SETTINGS_FILE):
-    value = _load_settings(path).get("background_mode")
-    return value if isinstance(value, str) else None
-
-
-def save_background_mode(path, mode):
-    _update_setting(path, "background_mode", mode)
-
-
-def load_suit_on(path=config.SETTINGS_FILE):
-    """Suit on (True) or helmet only (False); None if never saved (#131)."""
-    value = _load_settings(path).get("suit_on")
-    return value if isinstance(value, bool) else None
-
-
-def save_suit_on(path, on):
-    _update_setting(path, "suit_on", bool(on))
-
-
 def load_outfit(path=config.SETTINGS_FILE):
     value = _load_settings(path).get('outfit')
     return value if isinstance(value,str) else None
@@ -291,15 +272,3 @@ def load_outfit(path=config.SETTINGS_FILE):
 
 def save_outfit(path, outfit):
     _update_setting(path,'outfit',outfit)
-
-
-def load_zoom(path=config.SETTINGS_FILE):
-    """Saved zoom factor (#144); None if never saved or not a sensible number."""
-    value = _load_settings(path).get("zoom")
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    return float(value) if 0.1 <= value <= 10 else None
-
-
-def save_zoom(path, zoom):
-    _update_setting(path, "zoom", float(zoom))

@@ -37,18 +37,6 @@ MODE_NORMAL = "normal"
 MODE_OFF = "off"
 MODE_YOLO = "yolo"
 MODES = (MODE_GREENSCREEN, MODE_NORMAL, MODE_YOLO, MODE_OFF)
-MODE_LABELS = {
-    MODE_GREENSCREEN: "Greenscreen",
-    MODE_NORMAL: "Normal",
-    MODE_YOLO: "YOLO",
-    MODE_OFF: "Aus",
-}
-
-
-def next_mode(mode):
-    """The next background mode in the cycle (wraps around)."""
-    i = MODES.index(mode) if mode in MODES else -1
-    return MODES[(i + 1) % len(MODES)]
 
 
 # --------------------------------------------------------------------------- #

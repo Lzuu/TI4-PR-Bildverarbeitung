@@ -83,76 +83,6 @@ def test_camera_switch_triggers_a_fresh_yolo_mask(monkeypatch, tmp_path):
     assert net.calls == 2                                  # first frame + new camera
 
 
-def test_returning_to_yolo_does_not_reuse_an_old_mask(monkeypatch, tmp_path):
-    net = FakeNet(*_blank_outputs())
-    _use_segmenter(monkeypatch, net)
-    bx, by, bw, bh = m.background_button(m.config.WIDTH, m.config.HEIGHT)
-
-    def click_mode(n, mouse):
-        if 2 <= n <= 5:                                    # yolo -> off -> greenscreen -> normal -> yolo
-            mouse(cv2.EVENT_LBUTTONDOWN, bx + 5, by + 5, 0, None)
-    run_loop(monkeypatch, tmp_path, FakeCamera([green_frame()]), 8, on_frame=click_mode,
-             BG_MODE="yolo", YOLO_ENABLED=True)
-    assert net.calls == 2                                  # once before, once after returning
-
-
-# -- CR-04: menu clicks keep UI and tracker consistent -----------------------
-from colors import COLORS, GRUEN, PINK
-
-
-def _record_tracker_colors(monkeypatch):
-    colors = []
-    original = m.MarkerTracker.set_color
-
-    def recording(self, pen):
-        colors.append(pen)
-        return original(self, pen)
-    monkeypatch.setattr(m.MarkerTracker, "set_color", recording)
-    return colors
-
-
-def _click(mouse, rect_or_circle):
-    if len(rect_or_circle) == 4:
-        x, y, w, h = rect_or_circle
-        mouse(cv2.EVENT_LBUTTONDOWN, x + 5, y + 5, 0, None)
-    else:
-        cx, cy, r = rect_or_circle
-        mouse(cv2.EVENT_LBUTTONDOWN, cx, cy, 0, None)
-
-
-def test_green_cannot_be_picked_in_greenscreen_mode(monkeypatch, tmp_path):
-    colors = _record_tracker_colors(monkeypatch)
-    W, H = m.config.WIDTH, m.config.HEIGHT
-    green = m.color_swatches(W, H)[COLORS.index(GRUEN)]
-
-    def clicks(n, mouse):
-        if n == 1:
-            _click(mouse, m.settings_button(W, H))       # open the colour panel
-        elif n == 2:
-            _click(mouse, green)                         # try green
-    run_loop(monkeypatch, tmp_path, FakeCamera([green_frame()]), 4, on_frame=clicks,
-             BG_MODE="greenscreen")
-    assert GRUEN not in colors and colors[-1] is PINK
-
-
-def test_switching_to_greenscreen_with_a_green_pen_falls_back_to_pink(monkeypatch, tmp_path):
-    colors = _record_tracker_colors(monkeypatch)
-    W, H = m.config.WIDTH, m.config.HEIGHT
-    green = m.color_swatches(W, H)[COLORS.index(GRUEN)]
-
-    def clicks(n, mouse):
-        if n == 1:
-            _click(mouse, m.settings_button(W, H))
-        elif n == 2:
-            _click(mouse, green)                         # allowed in normal mode
-        elif 3 <= n <= 5:                                # normal -> yolo -> off -> greenscreen
-            _click(mouse, m.background_button(W, H))
-    run_loop(monkeypatch, tmp_path, FakeCamera([green_frame()]), 8, on_frame=clicks,
-             BG_MODE="normal")
-    assert GRUEN in colors                               # green was picked first
-    assert colors[-1] is PINK                            # and replaced for greenscreen
-
-
 # -- PERF-07 (#42): YOLO is only loaded when the yolo mode is used ------------
 import pytest
 
@@ -173,18 +103,6 @@ def test_other_modes_start_without_loading_yolo(monkeypatch, tmp_path, mode):
     run_loop(monkeypatch, tmp_path, FakeCamera([green_frame()]), 4,
              BG_MODE=mode, YOLO_ENABLED=True)
     assert calls == []
-
-
-def test_yolo_is_loaded_once_when_first_selected(monkeypatch, tmp_path):
-    calls = _counting_create(monkeypatch, FakeNet(*_blank_outputs()))
-    bx, by, bw, bh = m.background_button(m.config.WIDTH, m.config.HEIGHT)
-
-    def click_mode(n, mouse):
-        if 2 <= n <= 9:                              # normal -> yolo -> ... -> yolo again
-            mouse(cv2.EVENT_LBUTTONDOWN, bx + 5, by + 5, 0, None)
-    run_loop(monkeypatch, tmp_path, FakeCamera([green_frame()]), 12, on_frame=click_mode,
-             BG_MODE="normal", YOLO_ENABLED=True)
-    assert calls == [1]                              # loaded on first use, then reused
 
 
 def test_loading_hint_while_the_model_loads(monkeypatch, tmp_path):
@@ -814,41 +732,7 @@ def test_the_loop_wrapper_still_runs_the_game_loop(monkeypatch, tmp_path):
     assert frames_run == 3
 
 
-# -- #131: the suit can be switched off in the menu (helmet stays) -----------
 import json
-
-
-def _record_helmet_only(monkeypatch):
-    calls = []
-    original = m.suit.dress
-
-    def recording(*a, **k):
-        calls.append(k.get("helmet_only", False))
-        return original(*a, **k)
-    monkeypatch.setattr(m.suit, "dress", recording)
-    return calls
-
-
-def test_suit_click_switches_to_helmet_only_and_is_saved(monkeypatch, tmp_path):
-    calls = _record_helmet_only(monkeypatch)
-    W, H = m.config.WIDTH, m.config.HEIGHT
-
-    def clicks(n, mouse):
-        if n == 2:
-            _click(mouse, m.suit_button(W, H))
-    run_loop(monkeypatch, tmp_path, FakeCamera([green_frame()]), 5, on_frame=clicks,
-             BG_MODE="greenscreen", SUIT_ENABLED=True)
-    assert calls[0] is False and calls[-1] is True       # full suit first, then helmet only
-    saved = json.loads((tmp_path / "settings.json").read_text())
-    assert saved["suit_on"] is False
-
-
-def test_saved_suit_setting_is_used_at_start(monkeypatch, tmp_path):
-    calls = _record_helmet_only(monkeypatch)
-    (tmp_path / "settings.json").write_text(json.dumps({"suit_on": False}))
-    run_loop(monkeypatch, tmp_path, FakeCamera([green_frame()]), 3,
-             BG_MODE="greenscreen", SUIT_ENABLED=True)
-    assert calls and all(calls)
 
 
 # -- Teilaufgabe 4 (#135): in the real loop only a swipe cuts --------------------------
@@ -935,15 +819,8 @@ def test_white_ball_pen_also_uses_the_blue_band(monkeypatch, tmp_path):
     cv2.rectangle(frame, (296, 272), (304, 344), (90, 90, 90), -1)        # grey pen body
     cv2.rectangle(frame, (292, 345), (308, 354), (200, 60, 20), -1)       # blue band
     cv2.rectangle(frame, (270, 355), (330, 430), (120, 160, 210), -1)     # fist
-    white = m.color_swatches(W, H)[COLORS.index(WEISS)]
-
-    def clicks(n, mouse):
-        if n == 1:
-            _click(mouse, m.settings_button(W, H))
-        elif n == 2:
-            _click(mouse, white)
-    run_loop(monkeypatch, tmp_path, FakeCamera([frame]), 6, on_frame=clicks, BG_MODE="off")
-    late = [s for s in sabers[3:] if s is not None]                       # after picking white
+    run_loop(monkeypatch, tmp_path, FakeCamera([frame]), 6, BG_MODE="off", PEN_COLOR=WEISS.name)
+    late = [s for s in sabers[3:] if s is not None]                       # filter settled
     assert late
     for s in late:
         assert abs(s.tip[0] - 300) <= 2 and abs(s.tip[1] - 260) <= 2      # tip = ball centre
@@ -953,38 +830,6 @@ def test_white_ball_pen_also_uses_the_blue_band(monkeypatch, tmp_path):
 
 
 # -- #144: zoom through the real loop ------------------------------------------
-def test_zoom_click_is_saved_and_shrinks_the_picture(monkeypatch, tmp_path):
-    W, H = m.config.WIDTH, m.config.HEIGHT
-    x, y, bw, bh = m.zoom_button(W, H)
-
-    def clicks(n, mouse):
-        if n == 2:
-            mouse(cv2.EVENT_LBUTTONDOWN, x + 5, y + 5, 0, None)          # minus
-    run_loop(monkeypatch, tmp_path, FakeCamera([green_frame()]), 4, on_frame=clicks,
-             BG_MODE="off")
-    saved = json.loads((tmp_path / "settings.json").read_text())
-    assert saved["zoom"] < 1.0
-
-
-def test_zoomed_out_border_is_never_part_of_the_player(monkeypatch, tmp_path):
-    masks = []
-    original = m.background.composite_space
-
-    def recording(frame, mask, *a, **k):
-        masks.append(mask.copy())
-        return original(frame, mask, *a, **k)
-    monkeypatch.setattr(m.background, "composite_space", recording)
-    (tmp_path / "settings.json").write_text(json.dumps({"zoom": 0.5}))
-    grey = np.full((m.config.HEIGHT, m.config.WIDTH, 3), 128, np.uint8)   # all "player"
-    run_loop(monkeypatch, tmp_path, FakeCamera([grey]), 3, BG_MODE="greenscreen",
-             SUIT_ENABLED=False)
-    assert masks
-    for mask in masks:
-        assert mask[:200].max() == 0 and mask[:, :200].max() == 0        # border: space
-        assert mask[450, 480] > 0                                        # picture: player
-
-
-
 def test_greenscreen_mode_zooms_to_the_edges_of_the_screen(monkeypatch, tmp_path):
     frames = []
     original = m.background.composite_space
@@ -1027,3 +872,61 @@ def test_a_short_pen_dropout_keeps_the_last_point_in_the_loop(monkeypatch, tmp_p
     assert seen[2] == seen[1]                     # one frame without pen: held
     assert seen[-1] is None                       # a third of a second later: lost
 
+
+
+# -- #153: fixed settings instead of menu tiles; keys k (camera) and z (zoom) ---------
+def _capture_loop(monkeypatch):
+    loops, run = [], m.GameLoop.run
+
+    def capturing(self):
+        loops.append(self)
+        return run(self)
+    monkeypatch.setattr(m.GameLoop, "run", capturing)
+    return loops
+
+
+def test_fixed_settings_come_from_config_not_from_saved_settings(monkeypatch, tmp_path):
+    from colors import WEISS
+    (tmp_path / "settings.json").write_text(json.dumps(
+        {"background_mode": "off", "suit_on": True, "zoom": 0.5}))
+    loops = _capture_loop(monkeypatch)
+    run_loop(monkeypatch, tmp_path, FakeCamera([green_frame()]), 2,
+             PEN_COLOR="Weiss", BG_MODE="greenscreen", SUIT_HELMET_ONLY=True)
+    loop = loops[0]
+    assert loop.pen_color is WEISS and loop.tracker.shape == "ball"
+    assert loop.bg_mode == "greenscreen"
+    assert loop.suit_on is False
+
+
+def test_key_k_switches_to_the_next_camera_and_saves_it(monkeypatch, tmp_path):
+    cam = FakeCamera([green_frame()], index=0)
+    run_loop(monkeypatch, tmp_path, cam, 4, keys={1: ord("k")}, camera_indices=[0, 2])
+    assert cam.index == 2
+    assert json.loads((tmp_path / "settings.json").read_text())["camera_index"] == 2
+
+
+def test_key_k_with_a_single_camera_changes_nothing(monkeypatch, tmp_path):
+    cam = FakeCamera([green_frame()], index=0)
+    run_loop(monkeypatch, tmp_path, cam, 4, keys={1: ord("k")})
+    assert cam.index == 0
+
+
+def _screen_in_the_middle():
+    frame = np.zeros((m.config.HEIGHT, m.config.WIDTH, 3), np.uint8)
+    frame[:, 200:760] = (0, 200, 0)               # green screen, dark room left and right
+    return frame
+
+
+def test_key_z_turns_the_greenscreen_zoom_off_and_on_again(monkeypatch, tmp_path):
+    done, zoomed, fit = {"n": 0}, [], m.fit_to_span
+
+    def recording(*a):
+        zoomed.append(done["n"])                  # number of the frame being prepared
+        return fit(*a)
+    monkeypatch.setattr(m, "fit_to_span", recording)
+    run_loop(monkeypatch, tmp_path, FakeCamera([_screen_in_the_middle()]), 6,
+             keys={2: ord("z"), 4: ord("z")}, on_frame=lambda n, _m: done.update(n=n),
+             BG_MODE="greenscreen")
+    assert 0 in zoomed and 1 in zoomed            # on by default
+    assert 2 not in zoomed and 3 not in zoomed    # after the first z: off
+    assert 4 in zoomed                            # after the second z: on again
