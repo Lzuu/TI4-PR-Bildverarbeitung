@@ -145,6 +145,19 @@ def test_greenscreen_keys_out_off_shade_and_shadowed_green():
     assert mask[60, 80] == 255     # player kept
 
 
+@pytest.mark.parametrize("black", [(20, 30, 22), (28, 40, 30), (35, 52, 38)])
+def test_greenscreen_keeps_dark_clothing_with_a_green_tint(black):
+    # #162: a black pullover in front of the screen picks up green spill. Very dark
+    # pixels get a high HSV saturation from a tiny tint, so the hue band keyed them out.
+    frame = _solid((0, 255, 0))
+    cv2.rectangle(frame, (0, 80), (W, H), (20, 60, 25), -1)      # dark shadowed green
+    cv2.rectangle(frame, (40, 20), (120, 70), black, -1)          # the pullover
+    mask = greenscreen_mask(frame)
+    assert mask[45, 80] == 255     # pullover stays the player
+    assert mask[5, 5] == 0         # bright green -> background
+    assert mask[110, 80] == 0      # dark green shadow -> background
+
+
 # --------------------------------------------------------------------------- #
 # Background mode selection
 # --------------------------------------------------------------------------- #

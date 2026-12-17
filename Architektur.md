@@ -1119,6 +1119,15 @@ Kamera ─► main (Loop, States, Input)
     Outfits.
   - *Geprüft* wird das Layout bei 960×540, 1280×720 und 1491×932: Kein Kreis überlappt
     einen anderen oder eine Beschriftung, alles bleibt im Bild (`test_menu.py`).
+- **Greenscreen: #161 zurückgenommen, dunkle Kleidung bleibt Spieler (17.12.2026, #162).**
+  Die zeitliche Glättung der Maske (`MaskSmoother`, #161) hat im Livetest den Rand nicht
+  ruhiger gemacht und ist per Revert entfernt. Das eigentliche Problem war, dass zu viel
+  ausgeschnitten wurde, auch ein schwarzer Pullover: Bei sehr dunklen Pixeln wird die
+  HSV-Sättigung schon durch einen leichten Grünschimmer (Reflexion vom Greenscreen) hoch,
+  und der Farbton liegt im Grünband, z. B. BGR (20, 30, 22). Die Helligkeitsuntergrenze
+  in `GREEN_LOWER_HSV` steigt deshalb von 25 auf 60. Dunklere Pixel entscheidet nur noch die
+  helligkeitsunabhängige Dominanzregel (`G − max(B, R) ≥ GREEN_DOMINANCE`); sie erkennt
+  echtes Schattengrün weiter, schwarzen Stoff mit Grünschimmer aber nicht.
 
 ## Qualitätssicherung
 - **Tests:** `fruit-ninja-cv/tests/` (pytest), laufen ohne Kamera/GUI.
