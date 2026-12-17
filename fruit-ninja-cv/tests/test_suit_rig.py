@@ -547,3 +547,66 @@ def test_helmet_only_restores_the_pen():
     out=SuitRenderer().render(np.zeros_like(raw),raw,mask,pose=sample_pose(),keep=keep,
                               face=(60,15,40,45),now=0,helmet_only=True)
     assert np.array_equal(out[keep>0],raw[keep>0])
+
+
+# -- #163: hand or pen in front of the face: the helmet holds its last place ---------
+def _hand_at(pose, xy):
+    hand = pose.copy()
+    hand.points[[15, 17, 19, 21], :2] = xy            # right wrist, pinky, index, thumb
+    return hand
+
+
+def _render(renderer, pose, face, now, keep=None):
+    raw = np.full((200, 160, 3), 90, np.uint8)
+    mask = np.full((200, 160), 255, np.uint8)
+    renderer.render(raw.copy(), raw, mask, pose=pose, face=face, now=now, keep=keep)
+    return renderer.head[0] if renderer.head is not None else None
+
+
+def test_hand_in_front_of_the_face_keeps_the_helmet_in_place():
+    renderer = SuitRenderer()
+    before = _render(renderer, sample_pose(), (60, 15, 40, 45), 0)
+    pose = _hand_at(sample_pose(), (80, 35))           # hand over the face
+    for i in range(1, 6):                              # detections jump while hidden
+        held = _render(renderer, pose, (60 + 12 * i, 30, 30, 50), i / 30)
+        assert np.allclose(held, before)
+
+
+def test_pen_in_front_of_the_face_keeps_the_helmet_in_place():
+    renderer = SuitRenderer()
+    before = _render(renderer, sample_pose(), (60, 15, 40, 45), 0)
+    pen = np.zeros((200, 160), np.uint8)
+    cv2.circle(pen, (80, 38), 6, 255, -1)              # pen tip over the face
+    held = _render(renderer, sample_pose(), (90, 40, 30, 50), 1 / 30, keep=pen)
+    assert np.allclose(held, before)
+
+
+def test_helmet_follows_the_face_again_after_the_hold_time(monkeypatch):
+    monkeypatch.setattr(config, "HEAD_OCCLUSION_HOLD", 0.3)
+    renderer = SuitRenderer()
+    before = _render(renderer, sample_pose(), (60, 15, 40, 45), 0)
+    pose = _hand_at(sample_pose(), (80, 35))
+    _render(renderer, pose, (90, 40, 30, 50), 0.1)
+    later = _render(renderer, pose, (90, 40, 30, 50), 0.5)   # still hidden, but too long
+    assert not np.allclose(later, before)
+
+
+def test_hand_beside_the_head_does_not_hold_the_helmet():
+    renderer = SuitRenderer()
+    before = _render(renderer, sample_pose(), (60, 15, 40, 45), 0)
+    pose = _hand_at(sample_pose(), (140, 30))         # raised hand, next to the head
+    moved = _render(renderer, pose, (70, 20, 40, 45), 1 / 30)
+    assert not np.allclose(moved, before)
+
+
+def test_knight_helmet_also_holds_while_the_pen_covers_the_face():
+    import outfits
+    renderer = outfits.OutfitRenderer()
+    raw = np.full((300, 400, 3), 90, np.uint8)
+    renderer.draw_head(raw.copy(), raw, 'knight', (150, 80, 80, 100), None, now=0, source=0)
+    before = renderer.tracker.head[0]
+    pen = np.zeros((300, 400), np.uint8)
+    cv2.circle(pen, (190, 130), 8, 255, -1)
+    renderer.draw_head(raw.copy(), raw, 'knight', (200, 120, 60, 80), None, now=1 / 30,
+                       source=0, keep=pen)
+    assert np.allclose(renderer.tracker.head[0], before)

@@ -110,7 +110,7 @@ class OutfitRenderer:
         dt = 1/30 if self.frame_time is None else max(0.,now-self.frame_time)
         self.frame_time = now
         hold = max(.12,min(.4,dt*max(1,config.FACE_DETECT_EVERY)+.025))
-        head = self.tracker._head(face,pose,now,hold_seconds=hold)
+        head = self.tracker._head(face,pose,now,hold_seconds=hold,keep=keep)
         sprite = load_asset(spec.head)
         if sprite is None:
             self.missing = True

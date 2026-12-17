@@ -1128,6 +1128,14 @@ Kamera ─► main (Loop, States, Input)
   in `GREEN_LOWER_HSV` steigt deshalb von 25 auf 60. Dunklere Pixel entscheidet nur noch die
   helligkeitsunabhängige Dominanzregel (`G − max(B, R) ≥ GREEN_DOMINANCE`); sie erkennt
   echtes Schattengrün weiter, schwarzen Stoff mit Grünschimmer aber nicht.
+- **Helm bleibt stehen, solange Hand oder Stift vor dem Gesicht sind (17.12.2026, #163).**
+  Liegt ein Handpunkt der Pose (Handgelenk, Finger, Daumen: 15–22) oder die Stiftkugel
+  (`pen_mask`, nur die als Stift gewählte Kontur) im um 10 % vergrößerten Kopfrechteck,
+  misst `SuitRenderer._head` nicht neu: YuNet und die Augenpunkte träfen dann die Hand. Der
+  Kopf bleibt an der letzten Stelle, höchstens `HEAD_OCCLUSION_HOLD` = 1 s; danach wird
+  wieder normal gemessen, damit ein dauerhaft verdecktes Gesicht den Helm nicht festhält.
+  Gilt für Astronautenhelm, Ritterhelm und Kochmütze, weil alle drei dieselbe
+  Kopfverfolgung nutzen (`head_occluded` in `suit_rig.py`). Ein Log-Eintrag je Verdeckung.
 
 ## Qualitätssicherung
 - **Tests:** `fruit-ninja-cv/tests/` (pytest), laufen ohne Kamera/GUI.

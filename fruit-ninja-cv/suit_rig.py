@@ -302,11 +302,39 @@ def _roll(pose):
     return float(np.clip(np.degrees(np.arctan2(*(b - a)[::-1])), -40, 40))
 
 
+HAND_POINTS = (15, 16, 17, 18, 19, 20, 21, 22)   # BlazePose wrists, pinkies, index fingers, thumbs
+
+
+def head_occluded(box, pose=None, keep=None, margin=0.1):
+    """True when a hand (pose) or the pen (``keep`` mask) lies over the head box (#163).
+
+    The box is widened by ``margin`` on each side. Over the face, YuNet and the eye points
+    measure the hand instead of the head, so the helmet must not follow them then.
+    """
+    x, y, w, h = box
+    x0, y0, x1, y1 = x - w * margin, y - h * margin, x + w * (1 + margin), y + h * (1 + margin)
+    if pose is not None:
+        for i in HAND_POINTS:
+            if pose.valid(i):
+                px, py = pose.points[i, :2]
+                if x0 <= px <= x1 and y0 <= py <= y1:
+                    return True
+    if keep is not None:
+        H, W = keep.shape[:2]
+        c0, r0 = max(0, int(x0)), max(0, int(y0))
+        c1, r1 = min(W, int(math.ceil(x1))), min(H, int(math.ceil(y1)))
+        if c1 > c0 and r1 > r0:
+            covered = cv2.countNonZero(keep[r0:r1, c0:c1])
+            return covered >= max(15, 0.005 * w * h)
+    return False
+
+
 class SuitRenderer:
     def __init__(self):
         self.assets, self.meta = load_assets()
         self.head = None
         self._head_time = None
+        self._occluded_since = None
         self._head_filter = _head_filter()
         self._roll_filter = _head_filter()
         self._source = None
@@ -331,6 +359,7 @@ class SuitRenderer:
     def reset(self):
         self.head = None
         self._head_time = None
+        self._occluded_since = None
         self._head_filter.reset()
         self._roll_filter.reset()
         self.last_parts = []
@@ -338,7 +367,18 @@ class SuitRenderer:
         self._face_calibration = None
         self._clear_fit()
 
-    def _head(self, face, pose, now, hold_seconds=0.12):
+    def _head(self, face, pose, now, hold_seconds=0.12, keep=None):
+        if self.head is not None and head_occluded(self.head[0], pose, keep):
+            # A hand or the pen covers the face: measurements there are not the head.
+            # Keep the last place for up to HEAD_OCCLUSION_HOLD (#163).
+            if self._occluded_since is None:
+                self._occluded_since = now
+                logger.info("Head covered by hand or pen -- helmet holds its place")
+            if now - self._occluded_since <= config.HEAD_OCCLUSION_HOLD:
+                self._head_time = now
+                return self.head
+        else:
+            self._occluded_since = None
         measured = face if face is not None else face_from_pose(pose)
         eye_points = (
             pose.points[[2, 5], :2]
@@ -557,7 +597,7 @@ class SuitRenderer:
             self.reset()
             return frame
         with timings.stage("suit_rig"):
-            head = self._head(face, pose, now)
+            head = self._head(face, pose, now, keep=keep)
             face_box = head[0] if head is not None else None
         if pose is None and head is None:
             # No measured geometry: show the real person, never white out a face
