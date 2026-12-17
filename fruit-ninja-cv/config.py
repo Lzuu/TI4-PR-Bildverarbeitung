@@ -249,3 +249,6 @@ BOMB_COLOR = (45, 45, 45)
 # ---------------------------------------------------------------------------
 HUD_COLOR = (255, 255, 255)
 HUD_SHADOW = (0, 0, 0)
+DEBUG_RAW_COLOR = (0, 0, 255)    # Debug window (key d, #148): the tracker's raw measurement (BGR) ...
+DEBUG_POINT_COLOR = (0, 255, 0)  # ... and the filtered point the game uses (#146)
+DEBUG_MASK_SHRINK = 4            # The colour mask is shown at 1/4 size in the top-right corner

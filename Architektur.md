@@ -1002,6 +1002,14 @@ Kamera ─► main (Loop, States, Input)
   - Tests: `tests/test_pen_filter.py`, in der Schleife `test_main_loop.py`
     (`test_a_short_pen_dropout_keeps_the_last_point_in_the_loop`).
 
+- **Debug-Fenster zeigt Kamerabild und Stift (17.12.2026, #148).** Taste `d` öffnet statt
+  der reinen Farbmaske ein Fenster mit einer Kopie von `f.clean`: rotes Kreuz für die
+  Rohmessung des Trackers, grüner Kreis für den gefilterten Punkt aus #146, darüber eine
+  Textzeile (gefunden, Aussetzer überbrückt, kein Stift). Die Farbmaske bleibt als
+  verkleinertes Bild oben rechts. `draw_debug_view` ist eine reine Funktion und zeichnet
+  nie auf `f.clean`, damit die Erkennung unberührt bleibt; Tests in
+  `tests/test_debug_view.py`.
+
 ## Qualitätssicherung
 - **Tests:** `fruit-ninja-cv/tests/` (pytest), laufen ohne Kamera/GUI.
 - **Logging:** `logs/fruit-ninja.log` (rotierend), Konsole zeigt nur Warnungen/Fehler.
@@ -1193,14 +1201,14 @@ Geprüft am Code des Stands 93621a2, nicht an einer Live-Vorführung.
 | Echtzeit: geringe Verzögerung | teilweise | Rechenzeit gemessen (#54); die Verzögerung Kamera → Bildschirm ist nicht gemessen |
 | Robustheit ohne aufwendige Kalibrierung | erfüllt | feste Farbbereiche, keine Kalibrierung; der Modus „Normal“ braucht ein Referenzbild (Taste `b`) |
 | Schnittspur anzeigen | erfüllt | `Blade.draw`, Lichtschwert |
-| Debug-Fenster mit Kamerabild und Stiftposition | teilweise | Taste `d` zeigt nur die Farbmaske, nicht das Kamerabild mit markierter Position |
+| Debug-Fenster mit Kamerabild und Stiftposition | erfüllt | Taste `d`: Kamerabild mit Rohmessung (rotes Kreuz) und gefiltertem Punkt (grüner Kreis), Farbmaske klein oben rechts (`draw_debug_view`, #148) |
 | Testcase-basiert, alle Tests auf GitHub | erfüllt | 381 Tests in `fruit-ninja-cv/tests/`, CI bei jedem Pull Request |
 | Inkrementell-iterativ, über GitHub abgebildet | erfüllt | Issues #1 bis #74, Pull Requests |
 | Architekturentscheidungen in `Architektur.md` | erfüllt | diese Datei |
 | Logfiles zum Debuggen | erfüllt | `logging_config.py`, `logs/fruit-ninja.log` |
 
 Glättung und Überbrückung im Tracking (3) sind seit #146 umgesetzt. Teilweise offen
-sind noch das Debug-Fenster, die gemessene Verzögerung und die Robustheit bei
+sind noch die gemessene Verzögerung und die Robustheit bei
 wechselndem Licht. Die frühere Teilaufgabe 6
 (Netzwerk, gegen einen zweiten Spieler) wurde gestrichen (#128). Außerhalb der
 Aufgabenstellung: Ton läuft unter Windows (`winsound`) und macOS (`afplay`).
